@@ -117,7 +117,7 @@ Sign in at the APP ADDRESS on a laptop.
 
 ## "Forgot password?" emails
 
-The sign-in page has a **Forgot password?** link. It emails the person a link to choose a new password, and puts a 🔑 in your bell and on the **Users** page so you can reset it by hand if the email never arrives (resetting it there clears the 🔑).
+The sign-in page has a **Forgot password?** link. It emails the person a link to choose a new password, and puts a 🔑 in your bell and on the **Users** page so you can reset it by hand if the email never arrives (resetting it there clears the 🔑). On **Users** you can also open anyone and tap **Email a reset link** to send them the same email.
 
 **Already running the app?** Open Supabase **SQL Editor**, paste `supabase/migrations/20261209000001_password_reset_requests.sql` and click **Run** once.
 

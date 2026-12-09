@@ -25,6 +25,7 @@ function Users() {
   const action = useAction();
   const roleLabel = (r: UserRole) => t(r);
   const [resetting, setResetting] = useState<Profile | null>(null);
+  const [emailed, setEmailed] = useState<string | null>(null);
   const resetAsked = new Map(useResetRequests().map((r) => [r.user_id, r.requested_at]));
 
   return (
@@ -93,7 +94,28 @@ function Users() {
           {editing.id === me?.id && <p className="muted small">You can&apos;t change your own role or deactivate yourself.</p>}
           <p className="small">
             <a href="#" onClick={(e) => (e.preventDefault(), setResetting(editing), setEditing(null))}>{t("resetPassword")}</a>
+            {editing.email && (
+              <>
+                {" · "}
+                <a
+                  href="#"
+                  onClick={async (e) => {
+                    e.preventDefault();
+                    const email = editing.email ?? "";
+                    const ok = await action.run(async () => {
+                      const { error } = await supabase().auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/` });
+                      if (error) throw new Error(`Could not send the email: ${error.message}`);
+                      return true;
+                    });
+                    if (ok) setEmailed(email);
+                  }}
+                >
+                  Email a reset link
+                </a>
+              </>
+            )}
           </p>
+          {emailed === editing.email && <p className="small">Reset link sent to {emailed}. The link works once.</p>}
           <ErrorText error={action.error} />
           <div className="actions">
             <button onClick={() => setEditing(null)}>{t("cancel")}</button>
