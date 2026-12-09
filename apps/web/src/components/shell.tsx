@@ -27,7 +27,7 @@ const NAV: Array<{ href: string; key: MessageKey; roles: UserRole[] }> = [
 ];
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  const { ready, session, profile, t } = useApp();
+  const { ready, session, profile, t, recovering } = useApp();
   const path = usePathname();
   const router = useRouter();
   const isPhoneApp = path.startsWith("/app");
@@ -42,6 +42,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   // the install guide is opened from the invite QR code, before the person has signed in
   if (path.startsWith("/app/install")) return <>{children}</>;
   if (!session) return <Login />;
+  if (recovering) return <SetNewPassword />;
   if (!profile) return <div className="main muted">…</div>;
   if (!profile.active) {
     return (
@@ -91,7 +92,34 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
 function AdminBell() {
   const flags = useFlags();
-  return <Bell items={flagItems(flags)} />;
+  const resets = useResetRequests();
+  const { name } = useApp();
+  const items = [
+    ...resets.map((r) => ({ id: `reset-${r.user_id}`, icon: "🔑", text: `${name("profiles", r.user_id)} asked for a password reset`, href: "/users", tone: "warn" as const })),
+    ...flagItems(flags),
+  ];
+  return <Bell items={items} />;
+}
+
+/** Open "Forgot password?" requests. Only admins can read them; everyone else gets an empty list. */
+export function useResetRequests(): Array<{ user_id: string; requested_at: string }> {
+  const { profile } = useApp();
+  const [rows, setRows] = useState<Array<{ user_id: string; requested_at: string }>>([]);
+  useEffect(() => {
+    if (profile?.role !== "admin") return;
+    let live = true;
+    const load = () =>
+      supabase()
+        .from("password_reset_requests")
+        .select("user_id, requested_at")
+        .is("done_at", null)
+        .order("requested_at")
+        .then(({ data }) => live && setRows(data ?? [])); // before the migration is run the table is missing: show nothing
+    load();
+    const timer = setInterval(load, 60_000);
+    return () => ((live = false), clearInterval(timer));
+  }, [profile?.role]);
+  return rows;
 }
 
 function Login() {
@@ -101,6 +129,8 @@ function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [forgot, setForgot] = useState(false);
+  if (forgot) return <ForgotPassword email={email} onBack={(e) => (setEmail(e), setForgot(false))} />;
   return (
     <form
       className="login panel"
@@ -110,7 +140,7 @@ function Login() {
         setError(null);
         const { error } = await supabase().auth.signInWithPassword({ email: email.trim(), password });
         setBusy(false);
-        if (error) setError(error.message === "Invalid login credentials" ? "Wrong email or password. Ask your admin to reset it if you forgot." : error.message);
+        if (error) setError(error.message === "Invalid login credentials" ? "Wrong email or password. Tap \u201cForgot password?\u201d below to reset it." : error.message);
       }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -124,7 +154,111 @@ function Login() {
         </Field>
         <ErrorText error={error} />
         <button className="primary big" disabled={busy}>{t("signIn")}</button>
+        <p className="small" style={{ textAlign: "center", margin: 0 }}>
+          <a href="#" onClick={(e) => (e.preventDefault(), setForgot(true))}>Forgot password?</a>
+        </p>
         <ThemeToggle />
+      </div>
+    </form>
+  );
+}
+
+/** Emails a reset link and lets the admins know (bell + Users page). */
+function ForgotPassword({ email: initial, onBack }: { email: string; onBack: (email: string) => void }) {
+  const { t } = useApp();
+  const [email, setEmail] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState<null | { emailError: string | null }>(null);
+  return (
+    <form
+      className="login panel"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        const address = email.trim().toLowerCase();
+        const [mail] = await Promise.allSettled([
+          // the link brings them back to the app signed in, where Shell asks for a new password
+          supabase().auth.resetPasswordForEmail(address, { redirectTo: `${window.location.origin}/` }),
+          fetch("/api/password-reset", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: address }) }),
+        ]);
+        setBusy(false);
+        const emailError = mail.status === "rejected" ? String(mail.reason) : mail.value.error?.message ?? null;
+        setSent({ emailError });
+      }}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="xc-hero" src="/xc.png" alt="Express Cash" />
+      <div style={{ display: "grid", gap: 14 }}>
+        <h2 style={{ margin: 0 }}>Reset your password</h2>
+        {sent ? (
+          sent.emailError ? (
+            <p>
+              The email could not be sent right now ({sent.emailError}). Your admin has been told and can reset your password for you.
+            </p>
+          ) : (
+            <p>
+              If <strong>{email.trim()}</strong> has an account, a reset link is on its way. Open it on this device. Check your spam folder too. Your admin has also been told, in
+              case the email doesn&apos;t arrive.
+            </p>
+          )
+        ) : (
+          <>
+            <p className="muted small" style={{ margin: 0 }}>Enter your email. We&apos;ll send you a link to choose a new password.</p>
+            <Field label={t("email")}>
+              <input type="email" inputMode="email" autoCapitalize="none" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            </Field>
+            <button className="primary big" disabled={busy}>Send reset link</button>
+          </>
+        )}
+        <p className="small" style={{ textAlign: "center", margin: 0 }}>
+          <a href="#" onClick={(e) => (e.preventDefault(), onBack(email))}>Back to sign in</a>
+        </p>
+      </div>
+    </form>
+  );
+}
+
+/** Shown after opening the link in a reset email: the person is signed in and picks a new password. */
+function SetNewPassword() {
+  const { endRecovery } = useApp();
+  const [password, setPassword] = useState("");
+  const [again, setAgain] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <form
+      className="login panel"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (password.length < 8) return setError("Use at least 8 characters.");
+        if (password !== again) return setError("The two passwords don't match.");
+        setBusy(true);
+        setError(null);
+        const { error } = await supabase().auth.updateUser({ password });
+        if (error) {
+          setBusy(false);
+          return setError(error.message);
+        }
+        await supabase().rpc("finish_password_reset"); // closes the request the admin sees; fine if it fails
+        setBusy(false);
+        endRecovery();
+      }}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="xc-hero" src="/xc.png" alt="Express Cash" />
+      <div style={{ display: "grid", gap: 14 }}>
+        <h2 style={{ margin: 0 }}>Choose a new password</h2>
+        <Field label="New password">
+          <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        </Field>
+        <Field label="New password again">
+          <input type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} required />
+        </Field>
+        <ErrorText error={error} />
+        <button className="primary big" disabled={busy}>Save new password</button>
+        <p className="small" style={{ textAlign: "center", margin: 0 }}>
+          <a href="#" onClick={(e) => (e.preventDefault(), endRecovery(), supabase().auth.signOut())}>Cancel and sign out</a>
+        </p>
       </div>
     </form>
   );

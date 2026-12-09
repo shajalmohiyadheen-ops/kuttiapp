@@ -42,6 +42,7 @@ Render installs the app from the `main` branch.
 3. **Create the tables.** In the left menu, open **SQL Editor** and click **New query**.
    - On GitHub, open `supabase/migrations/20261126000001_init.sql`, click **Raw**, select everything (Ctrl+A) and copy (Ctrl+C).
    - Paste it into the Supabase query box and click **Run**. You should see "Success. No rows returned".
+   - Do the same for every other file in `supabase/migrations`, oldest first (for example `20261209000001_password_reset_requests.sql`, which adds "Forgot password?").
 4. **Turn off public sign-up.** In the left menu, open **Authentication** and then **Sign In / Providers**.
    - Keep **Email** on.
    - Turn **off** "Allow new users to sign up". Only you add people.
@@ -114,6 +115,22 @@ Sign in at the APP ADDRESS on a laptop.
 6. **Transfers in:** for each wallet, record what is on the card today, with method **Opening balance**. From then on, record every transfer on the day you make it.
 7. **Invite staff:** pick a person, then show them the QR code or tap **Open WhatsApp**. Tell them their password by phone or in person. It is never put in the link.
 
+## "Forgot password?" emails
+
+The sign-in page has a **Forgot password?** link. It emails the person a link to choose a new password, and puts a 🔑 in your bell and on the **Users** page so you can reset it by hand if the email never arrives (resetting it there clears the 🔑).
+
+**Already running the app?** Open Supabase **SQL Editor**, paste `supabase/migrations/20261209000001_password_reset_requests.sql` and click **Run** once.
+
+**Emails to staff need your own sender.** Supabase's built-in email only reaches members of your Supabase team (so it works for you), and only about 2 an hour. To reach everyone:
+
+1. In Resend, verify your company domain (Step 3, "To send to more people").
+2. In Supabase open **Authentication**, then **Emails**, then **SMTP Settings**, and turn on **Custom SMTP**:
+   - Host `smtp.resend.com`, port `465`, username `resend`, password: your RESEND API KEY.
+   - Sender email: an address on your verified domain, for example `noreply@yourcompany.com`. Sender name: `Express Cash`.
+3. Click **Save**. Then check **Authentication**, then **URL Configuration**: **Site URL** must be the APP ADDRESS, because the email link brings people back there.
+
+Until then, staff who tap **Forgot password?** still show up in your bell, and you reset their password on the **Users** page.
+
 ## Every week
 
 - **Accounts:** download each card's statement from Alinma or SNB as Excel and upload it under **Bank statements**. Then explain or chase anything in "Entered late", "In the bank, not in the app" and "In the app, not in the bank".
@@ -130,7 +147,8 @@ Sign in at the APP ADDRESS on a laptop.
 | Problem | Fix |
 | --- | --- |
 | Render build failed | Open the service, then **Events**, then the failed deploy, and read the last lines. Usually a key was pasted with a space. Fix it under **Environment**, then **Manual Deploy**, then **Clear build cache & deploy**. |
-| "Wrong email or password" | Reset the password on the **Users** page. |
+| "Wrong email or password" | Tap **Forgot password?** on the sign-in page, or reset the password on the **Users** page. Locked out yourself and no email arrives? See below. |
+| The Super Admin can't sign in | In Supabase **SQL Editor** run `update auth.users set encrypted_password = extensions.crypt('NEW-PASSWORD', extensions.gen_salt('bf')) where email = 'you@example.com';` with your own new password and email. |
 | A staff member sees "No wallet is assigned to you" | Open **Wallets** and set them as the holder of a wallet. |
 | The weekly email did not arrive | Open GitHub **Actions**, then **Weekly email**, then the latest run, and read the error. Without a verified domain, Resend only sends to your own signup email. |
 | You changed a key in Render | Keys starting with `NEXT_PUBLIC_` are built into the app. Use **Manual Deploy**, then **Clear build cache & deploy**. |
