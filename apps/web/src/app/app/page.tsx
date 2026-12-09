@@ -31,6 +31,7 @@ export default function PhoneHome() {
   const [online, setOnline] = useState(true);
   const [menu, setMenu] = useState(false);
   const [syncMsg, setSyncMsg] = useState("");
+  const [noWallet, setNoWallet] = useState(false);
   const flags = useFlags();
 
   const load = useCallback(async () => {
@@ -56,6 +57,7 @@ export default function PhoneHome() {
         at: new Date().toISOString(),
       };
       setData(next);
+      setNoWallet(!wallet);
       try {
         localStorage.setItem(CACHE, JSON.stringify(next));
       } catch {}
@@ -90,6 +92,12 @@ export default function PhoneHome() {
     };
   }, [load, sync]);
   useLive(load);
+
+  // Accounts and admins without a wallet have nothing to do here: open the admin screens (dashboard, expenses…) instead.
+  // Only after a live check (never from the offline copy), so a brief network error can't bounce anyone.
+  useEffect(() => {
+    if (noWallet && profile && profile.role !== "custodian") router.replace("/");
+  }, [noWallet, profile, router]);
 
   const w = data?.wallet;
   // drafts not sent yet still come off the right pocket
