@@ -117,6 +117,27 @@ begin
 exception when others then
   if sqlerrm <> 'negative-ok' then raise; end if;
 end $$;
+-- no project list and no category needed: staff type the project name, accounts put it in Odoo.
+-- Rolled back afterwards like the block above.
+do $$
+declare v_name text;
+begin
+  insert into expenses (id, wallet_id, project_name, paid_by, amount) values
+    ('50000000-0000-0000-0000-0000000000f1', '10000000-0000-0000-0000-000000000001', '  ABB Dammam  ', 'cash', 60)
+    returning project_name into v_name;
+  if v_name <> 'ABB Dammam' then raise exception 'project name not trimmed: %', v_name; end if;
+  -- no category, above the bill limit: remarks are enough
+  insert into expenses (wallet_id, paid_by, amount, description) values
+    ('10000000-0000-0000-0000-000000000001', 'cash', 300, 'paid 2 labourers at ABB');
+  if (select count(*) from spend_breakdown('project') where label = 'ABB Dammam') <> 1 then
+    raise exception 'typed project missing from spend by project';
+  end if;
+  raise exception 'free-text-ok';
+exception when others then
+  if sqlerrm <> 'free-text-ok' then raise; end if;
+end $$;
+select pg_temp.expect_error($$insert into expenses (wallet_id, paid_by, amount) values
+  ('10000000-0000-0000-0000-000000000001', 'card', 150)$$, 'bill photo or write remarks');
 select pg_temp.eq((select spent_cash from wallet_balances), 480.00::numeric(14,2), 'cash spend split out');
 select pg_temp.eq((select period_month from expenses where id = '50000000-0000-0000-0000-000000000002'), (select this_month from ids), 'period month defaults from the expense date');
 

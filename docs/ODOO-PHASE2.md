@@ -5,7 +5,7 @@
 | Express Cash | Odoo | Column already in the schema |
 | --- | --- | --- |
 | Wallet (card or cash float) | Bank or cash journal | `wallets.odoo_journal_id` |
-| Project | Analytic account | `projects.odoo_analytic_account_id` |
+| Project | Analytic account | `projects.odoo_analytic_account_id`; staff usually type the name instead (`expenses.project_name`), and accounts pick the analytic account by hand |
 | Category | Expense GL account | `categories.odoo_account_code` |
 | Checked expense | Vendor bill (`account.move`, `in_invoice`), paid from the wallet's journal | `expenses.odoo_bill_id`, `expenses.odoo_sync` |
 | Top-up | Internal transfer, bank to card/cash journal | `topups.odoo_move_id`, `topups.odoo_sync` |

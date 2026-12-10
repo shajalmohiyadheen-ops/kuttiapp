@@ -126,7 +126,7 @@ export function standardSheets(input: {
         month: String(e.period_month ?? "").slice(0, 7),
         person: people.get(e.submitted_by as string),
         wallet: wallets.get(e.wallet_id as string),
-        project: projects.get(e.project_id as string),
+        project: (e.project_name as string) || projects.get(e.project_id as string) || "",
         category: categories.get(e.category_id as string),
         checker: e.checked_by ? people.get(e.checked_by as string) : "",
         status: e.status === "reversed" ? `reversed: ${e.reversal_reason ?? ""}` : "saved",
