@@ -10,7 +10,28 @@ import { ErrorText, Field, Modal, Money, MonthSelect, PaidBy, StatusBadge, fmtDa
 export function ExpenseTable({ rows, onOpen }: { rows: Expense[]; onOpen: (e: Expense) => void }) {
   const { t, name } = useApp();
   return (
-    <div className="table-wrap">
+    <>
+    <div className="row-cards">
+      {rows.map((e) => (
+        <button key={e.id} type="button" className={`row-card${e.status === "reversed" ? " struck" : ""}`} onClick={() => onOpen(e)}>
+          <div className="row-card-top">
+            <span>{e.expense_date} · {name("profiles", e.submitted_by)}</span>
+            <strong><Money value={e.amount} direction="out" /></strong>
+          </div>
+          <div className="row-card-main">
+            {e.project_name || name("projects", e.project_id) || <span className="muted">{t("noProject")}</span>}
+            {e.category_id && <span className="muted"> · {name("categories", e.category_id)}</span>}
+          </div>
+          {(e.vendor || e.description) && <div className="small muted">{[e.vendor, e.description].filter(Boolean).join(" · ")}</div>}
+          <div className="row-card-bottom">
+            <span className="small muted"><PaidBy value={e.paid_by} /> {e.invoice_path ? "📎" : ""}</span>
+            {e.status === "reversed" ? <StatusBadge status="reversed" /> : e.checked_by ? <span className="badge checked">✓ {t("checked")}</span> : <span className="muted small">{t("unchecked")}</span>}
+          </div>
+        </button>
+      ))}
+      {rows.length === 0 && <p className="muted">{t("noData")}</p>}
+    </div>
+    <div className="table-wrap has-cards">
       <table>
         <thead>
           <tr>
@@ -51,6 +72,7 @@ export function ExpenseTable({ rows, onOpen }: { rows: Expense[]; onOpen: (e: Ex
         </tbody>
       </table>
     </div>
+    </>
   );
 }
 

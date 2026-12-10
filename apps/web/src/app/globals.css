@@ -564,3 +564,14 @@ th { font-family: var(--font); }
 @keyframes bday-pop { from { transform: scale(0.6); opacity: 0; } }
 @keyframes bday-bounce { 50% { transform: translateY(-8px) rotate(-6deg); } }
 @media (prefers-reduced-motion: reduce) { .bday, .bday-card, .bday-cake { animation: none; } }
+
+/* Phones: lists show one card per row instead of a wide table, so nothing needs sideways scrolling */
+.row-cards { display: none; }
+@media (max-width: 700px) {
+  .table-wrap.has-cards { display: none; }
+  .row-cards { display: grid; gap: 8px; }
+  .row-card { display: grid; gap: 4px; width: 100%; text-align: left; padding: 10px 12px; font-weight: 400; box-shadow: none; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); color: inherit; font: inherit; }
+  .row-card-top, .row-card-bottom { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .row-card-main { font-weight: 600; overflow-wrap: anywhere; }
+  .row-card.struck { opacity: 0.6; }
+}
