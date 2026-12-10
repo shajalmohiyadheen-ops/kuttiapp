@@ -37,7 +37,8 @@ export default function AddExpense() {
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [qr, setQr] = useState<ZatcaInvoice | null>(null);
   const [reading, setReading] = useState(false);
-  const [projectId, setProjectId] = useState("");
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const [projectName, setProjectName] = useState("");
   const [amount, setAmount] = useState("");
   const [withVat, setWithVat] = useState(true);
   const [categoryId, setCategoryId] = useState("");
@@ -86,8 +87,10 @@ export default function AddExpense() {
   async function submit() {
     if (!profile || !wallet) return;
     setError(null);
-    if (!projectId || !categoryId || !paidBy) return setError("Choose project, what it was for, and card or cash.");
+    if (!paidBy) return setError(t("cardOrCash"));
     if (amountH === null || amountH <= 0) return setError(t("invalidAmount"));
+    // Project and category are optional: an empty list never blocks an expense.
+    if (!category && amountH > threshold * 100 && !photo && !remarks.trim()) return setError(t("billOrRemarks", { amount: formatSar(threshold) }));
     if (category?.receipt_required && amountH > threshold * 100 && !photo) return setError(t("invoiceRequired", { amount: formatSar(threshold) }));
     if (category && !category.receipt_required && !remarks.trim()) return setError(t("remarksRequired"));
     const d: Draft = {
@@ -95,7 +98,8 @@ export default function AddExpense() {
       saved_at: new Date().toISOString(),
       wallet_id: wallet.id,
       project_id: projectId,
-      category_id: categoryId,
+      project_name: projectName.trim(),
+      category_id: categoryId || null,
       paid_by: paidBy,
       expense_date: date,
       period_month: month,
@@ -110,7 +114,7 @@ export default function AddExpense() {
     setBusy(true);
     try {
       const r = await saveAndSend(d, profile.id);
-      rememberChoices(projectId, categoryId, paidBy);
+      rememberChoices(projectName, categoryId, paidBy);
       setResult(r);
       setStep("done");
     } catch (e) {
@@ -149,7 +153,12 @@ export default function AddExpense() {
       )}
 
       {step === "project" && (
-        <ProjectStep projects={projects} recent={recent.projects} value={projectId} onPick={(id) => (setProjectId(id), setStep(qr ? "category" : "amount"))} />
+        <ProjectStep
+          projects={projects}
+          recent={recent.project_names}
+          value={projectName}
+          onDone={(name, id) => (setProjectName(name), setProjectId(id), setStep(qr ? "category" : "amount"))}
+        />
       )}
 
       {step === "amount" && <AmountStep value={amount} onDone={(v) => (setAmount(v), setStep("category"))} />}
@@ -157,6 +166,7 @@ export default function AddExpense() {
       {step === "category" && (
         <>
           <h1>{t("whichCategory")}</h1>
+          {categories.length === 0 && <div className="banner">{t("noCategories")}</div>}
           <div className="choices">
             {[...categories].sort((a, b) => rank(recent.categories, a.id) - rank(recent.categories, b.id)).map((c) => (
               <button key={c.id} className={`choice${c.id === categoryId ? " on" : ""}`} onClick={() => (setCategoryId(c.id), setStep("paid"))}>
@@ -165,6 +175,7 @@ export default function AddExpense() {
               </button>
             ))}
           </div>
+          <button className="btn" onClick={() => (setCategoryId(""), setStep("paid"))}>{t("skip")} →</button>
         </>
       )}
 
@@ -195,11 +206,11 @@ export default function AddExpense() {
                 <input type="checkbox" checked={withVat} onChange={(e) => setWithVat(e.target.checked)} style={{ width: 24, height: 24 }} />
               </label>
             )}
-            <Tap label={t("project")} value={projects.find((p) => p.id === projectId)?.name ?? "—"} onClick={() => setStep("project")} />
+            <Tap label={t("project")} value={projectName.trim() || "—"} onClick={() => setStep("project")} />
             <Tap label={t("category")} value={category?.name ?? "—"} onClick={() => setStep("category")} />
             <Tap label={t("paidBy")} value={paidBy === "card" ? `💳 ${t("card")}` : paidBy === "cash" ? `💵 ${t("cash")}` : "—"} onClick={() => setStep("paid")} />
             <label className="field">
-              {category && !category.receipt_required ? `${t("remarks")} *` : t("remarksOptional")}
+              {(category && !category.receipt_required) || (!category && !photo && (amountH ?? 0) > threshold * 100) ? `${t("remarks")} *` : t("remarksOptional")}
               <textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder={t("remarksHint")} rows={2} />
             </label>
             <div className="twin dates">
@@ -257,50 +268,53 @@ function Tap({ label, value, onClick }: { label: string; value: string; onClick:
   );
 }
 
-function ProjectStep({ projects, recent, value, onPick }: { projects: Project[]; recent: string[]; value: string; onPick: (id: string) => void }) {
+/**
+ * Project is free text: staff type it or hold the mic and say it. Accounts read it and
+ * enter it in Odoo, so nobody has to set up a project list first. If admins did add
+ * projects, they show as quick picks. Empty is allowed.
+ */
+function ProjectStep({ projects, recent, value, onDone }: { projects: Project[]; recent: string[]; value: string; onDone: (name: string, projectId: string | null) => void }) {
   const { t } = useApp();
   const voice = useVoice();
-  const [typing, setTyping] = useState(false);
-  const [q, setQ] = useState("");
+  const [text, setText] = useState(value);
   const hasVoice = typeof window !== "undefined" && voiceAvailable();
-  const heard = voice.done && voice.alternatives.length ? voice.alternatives : [];
-  const matches = useMemo(() => {
-    const seen = new Map<string, { project: Project; score: number }>();
-    for (const alt of heard) for (const m of matchProjects(alt, projects)) if (!seen.has(m.project.id) || seen.get(m.project.id)!.score < m.score) seen.set(m.project.id, m);
-    return [...seen.values()].sort((a, b) => b.score - a.score).slice(0, 3);
-  }, [heard, projects]);
-  const filtered = q.trim() ? projects.filter((p) => `${p.name} ${p.code ?? ""}`.toLowerCase().includes(q.trim().toLowerCase())) : projects;
-  const ordered = [...filtered].sort((a, b) => rank(recent, a.id) - rank(recent, b.id) || a.name.localeCompare(b.name));
+
+  useEffect(() => {
+    if (!voice.done || !voice.transcript) return;
+    // if the admin keeps a project list, snap to the closest name; otherwise keep what was said
+    const m = projects.length ? voice.alternatives.flatMap((a) => matchProjects(a, projects)).sort((a, b) => b.score - a.score)[0] : undefined;
+    setText(m ? m.project.name : voice.transcript);
+  }, [voice.done, voice.transcript, voice.alternatives, projects]);
+
+  const picks = [...new Set([...recent, ...projects.map((p) => p.name)])].slice(0, 8);
+  const done = () => {
+    const name = text.trim().replace(/\s+/g, " ");
+    const match = projects.find((p) => p.name.toLowerCase() === name.toLowerCase());
+    onDone(name, match?.id ?? null);
+  };
 
   return (
     <>
       <h1>{t("whichProject")}</h1>
-      {hasVoice && !typing && (
+      <p className="muted small">{t("projectHint")}</p>
+      <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t("projectPlaceholder")} autoFocus={!hasVoice} enterKeyHint="next" onKeyDown={(e) => e.key === "Enter" && done()} />
+      {hasVoice && (
         <>
           <button className={`mic${voice.listening ? " on" : ""}`} aria-label={t("holdToTalk")} onPointerDown={voice.start} onPointerUp={voice.stop} onPointerLeave={() => voice.listening && voice.stop()} onContextMenu={(e) => e.preventDefault()}>
             🎤
           </button>
           <div className="muted" style={{ textAlign: "center" }}>{voice.listening ? t("listening") : t("holdToTalk")}</div>
-          {voice.done && heard.length > 0 && <div className="small muted" style={{ textAlign: "center" }}>{t("heard")}: “{heard[0]}”</div>}
-          {voice.done && heard.length > 0 && matches.length === 0 && <div className="banner">{t("notHeard")}</div>}
-          {matches.length > 0 && (
-            <div className="choices">
-              {matches.map((m, i) => (
-                <button key={m.project.id} className={`choice${i === 0 ? " on" : ""}`} onClick={() => onPick(m.project.id)}>{m.project.name}</button>
-              ))}
-            </div>
-          )}
+          {voice.done && !voice.transcript && voice.error && voice.error !== "no-speech" && <div className="banner">{t("notHeard")}</div>}
         </>
       )}
-      {(!hasVoice || typing) && projects.length > 6 && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} autoFocus />}
-      {(!hasVoice || typing || matches.length === 0) && (
+      {picks.length > 0 && (
         <div className="choices">
-          {ordered.map((p) => (
-            <button key={p.id} className={`choice${p.id === value ? " on" : ""}`} onClick={() => onPick(p.id)}>{p.name}</button>
+          {picks.map((n) => (
+            <button key={n} className={`choice${n.toLowerCase() === text.trim().toLowerCase() ? " on" : ""}`} onClick={() => setText(n)}>{n}</button>
           ))}
         </div>
       )}
-      {hasVoice && !typing && <button className="linkbtn" onClick={() => setTyping(true)}>⌨️ {t("typeInstead")}</button>}
+      <button className="bigbtn" onClick={done}>{text.trim() ? `${t("next")} →` : `${t("skip")} →`}</button>
     </>
   );
 }

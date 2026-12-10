@@ -34,9 +34,9 @@ Tap **Add expense**, then **Take photo**. If the bill has a QR code, the amount,
 
 ![Photo](img/p05-photo.jpg)
 
-### 6. Pick the project
+### 6. Write the project
 
-Tap the project. You can also hold the microphone and say the project name.
+Type the project name, or hold the microphone and say it (Android). If you don't know it, tap **Skip**: the expense still saves and accounts will sort it out.
 
 ![Project](img/p06-project.jpg)
 

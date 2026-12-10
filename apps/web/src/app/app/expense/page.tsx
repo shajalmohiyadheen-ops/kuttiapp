@@ -53,7 +53,7 @@ function ExpenseView() {
         <>
           <div className="card" style={{ display: "grid", gap: 6 }}>
             <div className="row">
-              <strong>{e.paid_by === "card" ? "💳" : "💵"} {name("projects", e.project_id)}</strong>
+              <strong>{e.paid_by === "card" ? "💳" : "💵"} {e.project_name || name("projects", e.project_id)}</strong>
               <Money value={e.amount} direction="out" />
             </div>
             <div className="muted small">{e.expense_date} · {name("categories", e.category_id)}{e.vendor ? ` · ${e.vendor}` : ""}</div>
@@ -82,7 +82,6 @@ function ExpenseView() {
       {e && editing && (
         <EditForm
           e={e}
-          projects={lookups.projects.filter((p) => p.active || p.id === e.project_id)}
           categories={lookups.categories.filter((c) => c.active || c.id === e.category_id)}
           onCancel={() => setEditing(false)}
           onSaved={(row) => (setE(row), setEditing(false))}
@@ -92,16 +91,15 @@ function ExpenseView() {
   );
 }
 
-function EditForm({ e, projects, categories, onCancel, onSaved }: {
+function EditForm({ e, categories, onCancel, onSaved }: {
   e: Expense;
-  projects: Array<{ id: string; name: string }>;
   categories: Array<{ id: string; name: string; receipt_required: boolean }>;
   onCancel: () => void;
   onSaved: (row: Expense) => void;
 }) {
-  const { t, profile } = useApp();
-  const [projectId, setProjectId] = useState(e.project_id);
-  const [categoryId, setCategoryId] = useState(e.category_id);
+  const { t, profile, name } = useApp();
+  const [projectName, setProjectName] = useState(e.project_name ?? (e.project_id ? name("projects", e.project_id) : ""));
+  const [categoryId, setCategoryId] = useState(e.category_id ?? "");
   const [amount, setAmount] = useState(String(e.amount));
   const [vat, setVat] = useState(String(e.vat_amount));
   const [paidBy, setPaidBy] = useState<PaymentMethod>(e.paid_by);
@@ -131,8 +129,10 @@ function EditForm({ e, projects, categories, onCancel, onSaved }: {
       }
       const row = must(
         await sb.from("expenses").update({
-          project_id: projectId,
-          category_id: categoryId,
+          project_name: projectName.trim() || null,
+          // a typed name replaces any project picked from the old list
+          ...(projectName.trim() !== (e.project_name ?? name("projects", e.project_id)) ? { project_id: null } : {}),
+          category_id: categoryId || null,
           amount: toDecimalString(a),
           vat_amount: toDecimalString(v),
           paid_by: paidBy,
@@ -155,12 +155,11 @@ function EditForm({ e, projects, categories, onCancel, onSaved }: {
     <>
       <h1>✏️ Correct expense</h1>
       <label className="field">{t("project")}
-        <select value={projectId} onChange={(x) => setProjectId(x.target.value)}>
-          {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
+        <input value={projectName} placeholder={t("projectPlaceholder")} onChange={(x) => setProjectName(x.target.value)} />
       </label>
       <label className="field">{t("category")}
         <select value={categoryId} onChange={(x) => setCategoryId(x.target.value)}>
+          <option value="">—</option>
           {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
       </label>

@@ -31,6 +31,7 @@ export default function PhoneHome() {
   const [online, setOnline] = useState(true);
   const [menu, setMenu] = useState(false);
   const [syncMsg, setSyncMsg] = useState("");
+  const [noWallet, setNoWallet] = useState(false);
   const flags = useFlags();
 
   const load = useCallback(async () => {
@@ -56,6 +57,7 @@ export default function PhoneHome() {
         at: new Date().toISOString(),
       };
       setData(next);
+      setNoWallet(!wallet);
       try {
         localStorage.setItem(CACHE, JSON.stringify(next));
       } catch {}
@@ -90,6 +92,12 @@ export default function PhoneHome() {
     };
   }, [load, sync]);
   useLive(load);
+
+  // Accounts and admins without a wallet have nothing to do here: open the bills to check instead.
+  // Only after a live check (never from the offline copy), so a brief network error can't bounce anyone.
+  useEffect(() => {
+    if (noWallet && profile && profile.role !== "custodian") router.replace("/review");
+  }, [noWallet, profile, router]);
 
   const w = data?.wallet;
   // drafts not sent yet still come off the right pocket
@@ -168,7 +176,7 @@ export default function PhoneHome() {
           {drafts.map((d) => (
             <div key={d.client_id}>
               <div className="row">
-                <span>{name("projects", d.project_id)}</span>
+                <span>{d.project_name || name("projects", d.project_id)}</span>
                 <Money value={d.amount} direction="out" />
               </div>
               {d.last_error && <div className="small" style={{ color: "var(--danger)" }}>{d.last_error}</div>}
@@ -200,7 +208,7 @@ export default function PhoneHome() {
           ) : (
             <button key={f.id} className="item" onClick={() => router.push(`/app/expense?id=${f.e.id}`)} style={f.e.status === "reversed" ? { opacity: 0.5, textDecoration: "line-through" } : undefined}>
               <div>
-                {f.e.paid_by === "card" ? "💳" : "💵"} {name("projects", f.e.project_id)}
+                {f.e.paid_by === "card" ? "💳" : "💵"} {f.e.project_name || name("projects", f.e.project_id)}
                 <div className="sub">
                   {f.e.expense_date} · {name("categories", f.e.category_id)}
                   {f.e.checked_by ? " · ✓ checked" : ""}

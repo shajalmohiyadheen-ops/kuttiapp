@@ -35,9 +35,9 @@ function Dashboard() {
   const flags = useLoad(async () => must(await supabase().rpc("attention_flags")) as AttentionFlag[], []);
   const storage = useLoad(async () => must(await supabase().rpc("storage_usage")) as StorageUsage | null, []);
   const spend = useLoad(async () => {
-    let q = supabase().from("expenses").select("wallet_id,project_id,expense_date,period_month,amount").eq("status", "recorded");
+    let q = supabase().from("expenses").select("wallet_id,project_id,project_name,expense_date,period_month,amount").eq("status", "recorded");
     if (month) q = q.eq("period_month", month);
-    return must(await q) as Pick<Expense, "wallet_id" | "project_id" | "expense_date" | "period_month" | "amount">[];
+    return must(await q) as Pick<Expense, "wallet_id" | "project_id" | "project_name" | "expense_date" | "period_month" | "amount">[];
   }, [month]);
   useLive(() => (summary.reload(), flags.reload(), spend.reload()));
 
@@ -77,10 +77,14 @@ function Dashboard() {
   }
 
   const spent = (spend.data ?? []).filter((e) => !walletId || e.wallet_id === walletId);
-  const byProject = new Map<string, number>();
-  for (const e of spent) byProject.set(e.project_id, (byProject.get(e.project_id) ?? 0) + fromDb(e.amount));
-  const projectName = (id: string) => lookups.projects.find((p) => p.id === id)?.name ?? "Unknown project";
-  const slices = [...byProject].map(([id, cents]) => ({ label: projectName(id), cents }));
+  // typed project names are grouped ignoring case and extra spaces
+  const byProject = new Map<string, { label: string; cents: number }>();
+  for (const e of spent) {
+    const label = e.project_name?.trim().replace(/\s+/g, " ") || lookups.projects.find((p) => p.id === e.project_id)?.name || t("noProject");
+    const k = label.toLowerCase();
+    byProject.set(k, { label: byProject.get(k)?.label ?? label, cents: (byProject.get(k)?.cents ?? 0) + fromDb(e.amount) });
+  }
+  const slices = [...byProject.values()];
   const bars: Bar[] = month ? weeks(month, spent) : months(spent);
 
   const used = storage.data ? storage.data.used_bytes / Math.max(1, storage.data.limit_bytes) : 0;
