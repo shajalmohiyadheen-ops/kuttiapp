@@ -150,6 +150,11 @@ const en = {
   skip: 'Skip',
   noProject: 'No project',
   noCategories: 'No categories set up yet. Tap Skip, accounts will sort it.',
+  checkBills: 'Check bills',
+  billsToCheck: '{n} bills to check, oldest first',
+  recentlyChecked: 'Recently checked',
+  allChecked: 'All bills are checked.',
+  details: 'Details',
   billOrRemarks: 'Add a bill photo or write remarks for expenses above {amount}',
 } as const;
 
