@@ -11,6 +11,7 @@ import { Bell, flagItems, useFlags } from "./bell";
 
 const NAV: Array<{ href: string; key: MessageKey; roles: UserRole[] }> = [
   { href: "/", key: "dashboard", roles: ["admin", "accounts"] },
+  { href: "/review", key: "checkBills", roles: ["admin", "accounts"] },
   { href: "/expenses", key: "expenses", roles: ["admin", "accounts"] },
   { href: "/topups", key: "topups", roles: ["admin", "accounts"] },
   { href: "/bank", key: "bankStatements", roles: ["admin", "accounts"] },

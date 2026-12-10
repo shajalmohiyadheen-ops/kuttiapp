@@ -93,10 +93,10 @@ export default function PhoneHome() {
   }, [load, sync]);
   useLive(load);
 
-  // Accounts and admins without a wallet have nothing to do here: open the admin screens (dashboard, expenses…) instead.
+  // Accounts and admins without a wallet have nothing to do here: open the bills to check instead.
   // Only after a live check (never from the offline copy), so a brief network error can't bounce anyone.
   useEffect(() => {
-    if (noWallet && profile && profile.role !== "custodian") router.replace("/");
+    if (noWallet && profile && profile.role !== "custodian") router.replace("/review");
   }, [noWallet, profile, router]);
 
   const w = data?.wallet;
