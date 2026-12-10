@@ -307,12 +307,7 @@ export function NewExpense({ onClose, onSaved }: { onClose: () => void; onSaved:
           <input value={f.project_name} onChange={set("project_name")} placeholder={t("projectPlaceholder")} />
         </Field>
         <Field label={t("category")}>
-          <select value={f.category_id} onChange={set("category_id")}>
-            <option value="" />
-            {lookups.categories.filter((c) => c.active).map((c) => (
-              <option key={c.id} value={c.id}>{c.name}{c.receipt_required ? "" : " (no bill)"}</option>
-            ))}
-          </select>
+          <CategorySelect value={f.category_id} onChange={(id) => setF({ ...f, category_id: id })} />
         </Field>
         <Field label={`${t("amount")} (SAR, incl. VAT)`}>
           <input inputMode="decimal" value={f.amount} onChange={set("amount")} />
@@ -346,5 +341,67 @@ export function NewExpense({ onClose, onSaved }: { onClose: () => void; onSaved:
         <button className="primary" disabled={action.busy} onClick={save}>{t("save")}</button>
       </div>
     </Modal>
+  );
+}
+
+const NEW_CATEGORY = "__new__";
+
+/** Category dropdown. Accounts and admins also get "+ New category", which adds one and selects it. */
+export function CategorySelect({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  const { t, lookups, profile, reloadLookups } = useApp();
+  const canAdd = profile?.role === "admin" || profile?.role === "accounts";
+  const [adding, setAdding] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [billRequired, setBillRequired] = useState(true);
+  const action = useAction();
+
+  async function add() {
+    const nm = newName.trim();
+    if (!nm) return action.setError(`${t("name")}: ${t("required")}`);
+    const existing = lookups.categories.find((c) => c.name.trim().toLowerCase() === nm.toLowerCase());
+    if (existing?.active) {
+      onChange(existing.id);
+      setAdding(false);
+      return;
+    }
+    const created = await action.run(async () => {
+      const sb = supabase();
+      const row = existing
+        ? must(await sb.from("categories").update({ active: true }).eq("id", existing.id).select().single())
+        : must(await sb.from("categories").insert({ name: nm, receipt_required: billRequired, active: true }).select().single());
+      await reloadLookups();
+      return row as unknown as { id: string };
+    });
+    if (created) {
+      onChange(created.id);
+      setAdding(false);
+      setNewName("");
+    }
+  }
+
+  if (adding) {
+    return (
+      <div style={{ display: "grid", gap: 6 }}>
+        <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Outside labour" onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), add())} />
+        <span className="small" style={{ display: "flex", gap: 6, alignItems: "center" }}>
+          <input type="checkbox" checked={billRequired} onChange={(e) => setBillRequired(e.target.checked)} style={{ width: "auto" }} />
+          {t("receiptRequired")}
+        </span>
+        <ErrorText error={action.error} />
+        <div style={{ display: "flex", gap: 6 }}>
+          <button type="button" onClick={() => (setAdding(false), action.setError(null))}>{t("cancel")}</button>
+          <button type="button" className="primary" disabled={action.busy} onClick={add}>{t("add")}</button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <select value={value} onChange={(e) => (e.target.value === NEW_CATEGORY ? setAdding(true) : onChange(e.target.value))}>
+      <option value="" />
+      {lookups.categories.filter((c) => c.active).map((c) => (
+        <option key={c.id} value={c.id}>{c.name}{c.receipt_required ? "" : " (no bill)"}</option>
+      ))}
+      {canAdd && <option value={NEW_CATEGORY}>+ New category…</option>}
+    </select>
   );
 }
