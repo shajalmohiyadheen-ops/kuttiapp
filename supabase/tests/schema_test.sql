@@ -351,6 +351,18 @@ select pg_temp.as_user((select c1 from ids));
 select pg_temp.expect_error($$select reverse_topup('40000000-0000-0000-0000-000000000001', 'x')$$, 'only accounts');
 select pg_temp.expect_error($$insert into storage.objects (bucket_id, name) values ('attachments', '00000000-0000-0000-0000-0000000000c1/2026/slip.jpg')$$, 'row-level security');
 
+-- ---------------------------------------------------------------- accounts manage categories
+select pg_temp.as_user((select acc from ids));
+insert into categories (id, name, receipt_required) values ('20000000-0000-0000-0000-0000000000a1', 'Accounts added', true);
+update categories set active = false, receipt_required = false where id = '20000000-0000-0000-0000-0000000000a1';
+select pg_temp.eq((select active from categories where id = '20000000-0000-0000-0000-0000000000a1'), false, 'accounts can add and switch off a category');
+delete from categories where id = '20000000-0000-0000-0000-0000000000a1';
+select pg_temp.eq((select count(*) from categories where id = '20000000-0000-0000-0000-0000000000a1'), 1::bigint, 'accounts cannot delete a category');
+select pg_temp.as_user((select c1 from ids));
+select pg_temp.expect_error($$insert into categories (name) values ('Staff added')$$, 'row-level security');
+update categories set name = 'hacked' where id = '20000000-0000-0000-0000-0000000000a1';
+select pg_temp.eq((select name from categories where id = '20000000-0000-0000-0000-0000000000a1'), 'Accounts added', 'staff cannot edit a category');
+
 reset role;
 \o
 \echo 'ALL DATABASE TESTS PASSED'
