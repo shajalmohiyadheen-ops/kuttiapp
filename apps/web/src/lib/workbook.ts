@@ -1,10 +1,10 @@
 // Excel building shared by the browser downloads and the weekly email job.
 
-import { fromDb, vatSplit, type VatPart } from "@expresscash/shared";
+import { fromDb, hasNoInvoice, vatSplit, type VatPart } from "@expresscash/shared";
 
 /** A bill's 15% and 0% parts (one part for a single-rate bill). */
 export function vatParts(e: Record<string, unknown>): VatPart[] {
-  return vatSplit(fromDb(e.amount as string), fromDb(e.vat_amount as string));
+  return vatSplit(fromDb(e.amount as string), fromDb(e.vat_amount as string), 5, !hasNoInvoice(e));
 }
 
 export interface Sheet {
@@ -64,7 +64,7 @@ export function standardSheets(input: {
   const people = nm(input.profiles), projects = nm(input.projects), categories = nm(input.categories), wallets = nm(input.wallets);
   const live = input.expenses.filter((e) => e.status !== "reversed");
   const total = (rows: Array<Record<string, unknown>>, key = "amount") => rows.reduce((a, r) => a + Math.round(Number(r[key] ?? 0) * 100), 0) / 100;
-  const part = (rate: 0 | 15, k: "taxable" | "vat") => live.flatMap(vatParts).filter((p) => p.rate === rate).reduce((a, p) => a + p[k], 0) / 100;
+  const part = (rate: 0 | 15 | null, k: "taxable" | "vat" | "total") => live.flatMap(vatParts).filter((p) => p.rate === rate).reduce((a, p) => a + p[k], 0) / 100;
   const cash = (input.cashMoves ?? []).filter((c) => c.status === "posted");
   const cashOf = (k: string) => cash.filter((c) => c.kind === k);
   const CASH_KIND: Record<string, string> = { withdrawal: "Withdrawn from card", deposit: "Put back on card", handover: "Handed to office" };
@@ -84,7 +84,8 @@ export function standardSheets(input: {
         { k: "Spent (total)", v: total(live), n: live.length },
         { k: "Taxable at 15%", v: part(15, "taxable") },
         { k: "VAT (15%)", v: total(live, "vat_amount") },
-        { k: "0% / no VAT", v: part(0, "taxable") },
+        { k: "0% VAT (with invoice)", v: part(0, "taxable") },
+        { k: "No invoice (no VAT)", v: part(null, "total") },
         { k: "Not checked yet", v: total(live.filter((e) => !e.checked_by)), n: live.filter((e) => !e.checked_by).length },
         { k: "Reversed (not counted)", v: total(input.expenses.filter((e) => e.status === "reversed")), n: input.expenses.filter((e) => e.status === "reversed").length },
         { k: "Cash withdrawn from cards", v: total(cashOf("withdrawal")), n: cashOf("withdrawal").length },
@@ -124,7 +125,7 @@ export function standardSheets(input: {
         { header: "Vendor VAT no.", key: "vendor_vat_number" },
         { header: "Invoice no.", key: "invoice_number" },
         { header: "Remarks", key: "description", width: 34 },
-        { header: "VAT %", key: "rate", width: 7 },
+        { header: "VAT %", key: "rate", width: 11 },
         { header: "Taxable", key: "taxable", money: true },
         { header: "VAT", key: "vat", money: true },
         { header: "Total", key: "total", money: true },
@@ -136,9 +137,10 @@ export function standardSheets(input: {
       // a bill with 15% and 0% items gets one row per rate; Total still adds up to the bill
       rows: input.expenses.flatMap((e) => vatParts(e).map((p) => ({
         ...e,
-        rate: `${p.rate}%`,
-        taxable: p.taxable / 100,
-        vat: p.vat / 100,
+        // no invoice: no VAT columns at all, only the total
+        rate: p.rate === null ? "No invoice" : `${p.rate}%`,
+        taxable: p.rate === null ? null : p.taxable / 100,
+        vat: p.rate === null ? null : p.vat / 100,
         total: p.total / 100,
         month: String(e.period_month ?? "").slice(0, 7),
         person: people.get(e.submitted_by as string),

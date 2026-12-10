@@ -60,8 +60,8 @@ export function sum(values: Array<number | string | null | undefined>): number {
 }
 
 export interface VatPart {
-  /** VAT rate in percent: 15 or 0 (zero-rated / exempt / no VAT). */
-  rate: 15 | 0;
+  /** VAT rate in percent: 15 or 0 (zero-rated / exempt), or null for spend with no invoice (no VAT at all). */
+  rate: 15 | 0 | null;
   taxable: number; // halalas, excluding VAT
   vat: number;     // halalas
   total: number;   // halalas, taxable + vat
@@ -74,9 +74,9 @@ export interface VatPart {
  * Differences of a few halalas from line-by-line rounding on the bill stay in the 15% part.
  * Returns one part for a single-rate bill, two for a mixed one. Totals always add back to the bill.
  */
-export function vatSplit(totalHalalas: number, vatHalalas: number, tolerance = 5): VatPart[] {
+export function vatSplit(totalHalalas: number, vatHalalas: number, tolerance = 5, hasInvoice = true): VatPart[] {
   const total = Math.round(totalHalalas), vat = Math.max(0, Math.round(vatHalalas));
-  if (vat <= 0) return [{ rate: 0, taxable: total, vat: 0, total }];
+  if (vat <= 0) return [hasInvoice ? { rate: 0, taxable: total, vat: 0, total } : { rate: null, taxable: 0, vat: 0, total }];
   const taxable15 = Math.round(vat / 0.15);
   const zero = total - taxable15 - vat;
   if (zero <= tolerance) return [{ rate: 15, taxable: total - vat, vat, total }];
@@ -84,4 +84,12 @@ export function vatSplit(totalHalalas: number, vatHalalas: number, tolerance = 5
     { rate: 15, taxable: taxable15, vat, total: taxable15 + vat },
     { rate: 0, taxable: zero, vat: 0, total: zero },
   ];
+}
+
+/**
+ * True when an expense has no tax invoice behind it: no VAT, no vendor VAT number and no invoice number
+ * (e.g. cash paid to labourers). Such spend is shown as "No invoice" with only its total, never as 0% VAT.
+ */
+export function hasNoInvoice(e: { vat_amount?: unknown; vendor_vat_number?: unknown; invoice_number?: unknown }): boolean {
+  return fromDb(e.vat_amount as string) <= 0 && !String(e.vendor_vat_number ?? '').trim() && !String(e.invoice_number ?? '').trim();
 }

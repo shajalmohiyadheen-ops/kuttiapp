@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { fromDb, parseAmount, toDecimalString, vatFromInclusive, invoicePath, formatSar, monthLabel, monthOf, type Expense, type PaymentMethod } from "@expresscash/shared";
+import { fromDb, hasNoInvoice, parseAmount, toDecimalString, vatFromInclusive, invoicePath, formatSar, monthLabel, monthOf, type Expense, type PaymentMethod } from "@expresscash/shared";
 import { useApp } from "@/lib/app-context";
 import { VatSplitLine } from "./vat-split";
 import { supabase, must, signedUrl } from "@/lib/supabase";
@@ -134,7 +134,7 @@ export function ExpenseDetail({ expense, onClose, onChanged }: { expense: Expens
           <dt>{t("paidBy")}</dt>
           <dd><PaidBy value={expense.paid_by} /></dd>
           <dt>{t("vat")}</dt>
-          <dd><Money value={expense.vat_amount} /><VatSplitLine total={fromDb(expense.amount)} vat={fromDb(expense.vat_amount)} /></dd>
+          <dd><Money value={expense.vat_amount} /><VatSplitLine total={fromDb(expense.amount)} vat={fromDb(expense.vat_amount)} noInvoice={hasNoInvoice(expense)} /></dd>
           <dt>{t("date")}</dt>
           <dd>{expense.expense_date}</dd>
           <dt>{t("month")}</dt>
@@ -339,7 +339,7 @@ export function NewExpense({ onClose, onSaved }: { onClose: () => void; onSaved:
             <input inputMode="decimal" value={f.vat_amount} onChange={set("vat_amount")} style={{ flex: 1 }} />
             <button type="button" disabled={amountH === null} onClick={() => amountH !== null && setF({ ...f, vat_amount: toDecimalString(vatFromInclusive(amountH)) })}>15%</button>
           </div>
-          <VatSplitLine total={amountH} vat={parseAmount(f.vat_amount || "0")} />
+          <VatSplitLine total={amountH} vat={parseAmount(f.vat_amount || "0")} noInvoice={hasNoInvoice(f)} />
         </Field>
         <Field label={t("vendor")}>
           <input value={f.vendor} onChange={set("vendor")} />
