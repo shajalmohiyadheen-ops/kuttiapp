@@ -74,7 +74,7 @@ function Topups() {
         >
           {t("exportExcel")}
         </button>
-        {profile?.role === "admin" && <button className="primary" onClick={() => setCreating(true)}>{t("add")}</button>}
+        {(profile?.role === "admin" || profile?.role === "accounts") && <button className="primary" onClick={() => setCreating(true)}>{t("add")}</button>}
       </div>
       <ErrorText error={list.error} />
       <p className="muted small">
@@ -234,14 +234,14 @@ function TopupDetail({ topup, onClose, onChanged }: { topup: Topup; onClose: () 
           </>
         )}
       </dl>
-      {topup.status === "posted" && profile?.role === "admin" && (
+      {topup.status === "posted" && (profile?.role === "admin" || profile?.role === "accounts") && (
         <Field label={`${t("reason")} (${t("reverse")})`}>
           <textarea value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
       )}
       <ErrorText error={action.error} />
       <div className="actions">
-        {topup.status === "posted" && profile?.role === "admin" && (
+        {topup.status === "posted" && (profile?.role === "admin" || profile?.role === "accounts") && (
           <button
             className="danger"
             disabled={action.busy || !reason.trim()}
