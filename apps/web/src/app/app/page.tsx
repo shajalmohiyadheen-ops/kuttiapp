@@ -168,7 +168,7 @@ export default function PhoneHome() {
           {drafts.map((d) => (
             <div key={d.client_id}>
               <div className="row">
-                <span>{name("projects", d.project_id)}</span>
+                <span>{d.project_name || name("projects", d.project_id)}</span>
                 <Money value={d.amount} direction="out" />
               </div>
               {d.last_error && <div className="small" style={{ color: "var(--danger)" }}>{d.last_error}</div>}
@@ -200,7 +200,7 @@ export default function PhoneHome() {
           ) : (
             <button key={f.id} className="item" onClick={() => router.push(`/app/expense?id=${f.e.id}`)} style={f.e.status === "reversed" ? { opacity: 0.5, textDecoration: "line-through" } : undefined}>
               <div>
-                {f.e.paid_by === "card" ? "💳" : "💵"} {name("projects", f.e.project_id)}
+                {f.e.paid_by === "card" ? "💳" : "💵"} {f.e.project_name || name("projects", f.e.project_id)}
                 <div className="sub">
                   {f.e.expense_date} · {name("categories", f.e.category_id)}
                   {f.e.checked_by ? " · ✓ checked" : ""}

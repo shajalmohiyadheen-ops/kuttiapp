@@ -32,7 +32,7 @@ export function ExpenseTable({ rows, onOpen }: { rows: Expense[]; onOpen: (e: Ex
                 {monthOf(e.expense_date) !== e.period_month && <div className="small muted">for {monthLabel(e.period_month)}</div>}
               </td>
               <td>{name("profiles", e.submitted_by)}</td>
-              <td>{name("projects", e.project_id)}</td>
+              <td>{e.project_name || name("projects", e.project_id)}</td>
               <td>{name("categories", e.category_id)}</td>
               <td><PaidBy value={e.paid_by} /></td>
               <td>
@@ -111,7 +111,7 @@ export function ExpenseDetail({ expense, onClose, onChanged }: { expense: Expens
           <dt>{t("custodian")}</dt>
           <dd>{name("profiles", expense.submitted_by)}</dd>
           <dt>{t("project")}</dt>
-          <dd>{name("projects", expense.project_id)}</dd>
+          <dd>{expense.project_name || name("projects", expense.project_id)}</dd>
           <dt>{t("category")}</dt>
           <dd>{name("categories", expense.category_id)}</dd>
           <dt>{t("vendor")}</dt>
@@ -201,7 +201,7 @@ export function NewExpense({ onClose, onSaved }: { onClose: () => void; onSaved:
   const wallets = lookups.wallets.filter((w) => w.active && (profile?.role === "admin" || w.custodian_id === profile?.id));
   const [f, setF] = useState({
     wallet_id: wallets[0]?.id ?? "",
-    project_id: "",
+    project_name: "",
     category_id: "",
     paid_by: "card" as PaymentMethod,
     expense_date: today(),
@@ -219,7 +219,7 @@ export function NewExpense({ onClose, onSaved }: { onClose: () => void; onSaved:
 
   const category = lookups.categories.find((c) => c.id === f.category_id);
   const amountH = parseAmount(f.amount);
-  const needsInvoice = (category?.receipt_required ?? true) && amountH !== null && amountH > threshold * 100;
+  const needsInvoice = (category?.receipt_required ?? false) && amountH !== null && amountH > threshold * 100;
   const needsRemarks = category ? !category.receipt_required : false;
 
   async function save() {
@@ -227,7 +227,8 @@ export function NewExpense({ onClose, onSaved }: { onClose: () => void; onSaved:
     if (amountH === null || amountH <= 0) return action.setError(t("invalidAmount"));
     const vatH = f.vat_amount ? parseAmount(f.vat_amount) : 0;
     if (vatH === null) return action.setError(`${t("vat")}: ${t("invalidAmount")}`);
-    if (!f.wallet_id || !f.project_id || !f.category_id) return action.setError(`${t("wallet")}, ${t("project")}, ${t("category")}: ${t("required")}`);
+    if (!f.wallet_id) return action.setError(`${t("wallet")}: ${t("required")}`);
+    if (!category && amountH > threshold * 100 && !file && !f.description.trim()) return action.setError(t("billOrRemarks", { amount: formatSar(threshold) }));
     if (needsInvoice && !file) return action.setError(t("invoiceRequired", { amount: formatSar(threshold) }));
     if (needsRemarks && !f.description.trim()) return action.setError(t("remarksRequired"));
     const ok = await action.run(async () => {
@@ -242,8 +243,8 @@ export function NewExpense({ onClose, onSaved }: { onClose: () => void; onSaved:
       must(
         await sb.from("expenses").insert({
           wallet_id: f.wallet_id,
-          project_id: f.project_id,
-          category_id: f.category_id,
+          project_name: f.project_name.trim() || null,
+          category_id: f.category_id || null,
           paid_by: f.paid_by,
           expense_date: f.expense_date,
           period_month: f.period_month,
@@ -285,12 +286,7 @@ export function NewExpense({ onClose, onSaved }: { onClose: () => void; onSaved:
           <MonthSelect value={f.period_month} onChange={(v) => setF({ ...f, period_month: v })} />
         </Field>
         <Field label={t("project")}>
-          <select value={f.project_id} onChange={set("project_id")}>
-            <option value="" />
-            {lookups.projects.filter((p) => p.active).map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
-            ))}
-          </select>
+          <input value={f.project_name} onChange={set("project_name")} placeholder={t("projectPlaceholder")} />
         </Field>
         <Field label={t("category")}>
           <select value={f.category_id} onChange={set("category_id")}>

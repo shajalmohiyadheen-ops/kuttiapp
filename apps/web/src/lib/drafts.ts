@@ -11,8 +11,9 @@ export interface Draft {
   client_id: string;
   saved_at: string;
   wallet_id: string;
-  project_id: string;
-  category_id: string;
+  project_id: string | null;
+  project_name?: string;   // typed or spoken; older drafts don't have it
+  category_id: string | null;
   paid_by: PaymentMethod;
   expense_date: string;
   period_month: string;
@@ -84,8 +85,9 @@ export async function sendDraft(d: Draft, userId: string): Promise<void> {
   const ins = await sb.from("expenses").insert({
     client_id: d.client_id,
     wallet_id: d.wallet_id,
-    project_id: d.project_id,
-    category_id: d.category_id,
+    project_id: d.project_id || null,
+    project_name: d.project_name?.trim() || null,
+    category_id: d.category_id || null,
     paid_by: d.paid_by,
     expense_date: d.expense_date,
     period_month: d.period_month,
@@ -136,17 +138,21 @@ export async function syncDrafts(userId: string): Promise<{ sent: number; failed
 }
 
 const RECENT = "xc.recent.v2";
-export function recentChoices(): { projects: string[]; categories: string[]; paid_by: PaymentMethod | null } {
+type Recent = { projects: string[]; project_names: string[]; categories: string[]; paid_by: PaymentMethod | null };
+export function recentChoices(): Recent {
+  const none: Recent = { projects: [], project_names: [], categories: [], paid_by: null };
   try {
-    return { projects: [], categories: [], paid_by: null, ...JSON.parse(localStorage.getItem(RECENT) || "{}") };
+    return { ...none, ...JSON.parse(localStorage.getItem(RECENT) || "{}") };
   } catch {
-    return { projects: [], categories: [], paid_by: null };
+    return none;
   }
 }
-export function rememberChoices(projectId: string, categoryId: string, paidBy: PaymentMethod) {
+/** Remembers the last choices so they come first next time. Empty values are left out. */
+export function rememberChoices(projectName: string, categoryId: string, paidBy: PaymentMethod) {
   const r = recentChoices();
-  const bump = (list: string[], id: string) => [id, ...list.filter((x) => x !== id)].slice(0, 4);
+  const bump = (list: string[], v: string, n = 4) =>
+    v.trim() ? [v.trim(), ...list.filter((x) => x.toLowerCase() !== v.trim().toLowerCase())].slice(0, n) : list;
   try {
-    localStorage.setItem(RECENT, JSON.stringify({ projects: bump(r.projects, projectId), categories: bump(r.categories, categoryId), paid_by: paidBy }));
+    localStorage.setItem(RECENT, JSON.stringify({ ...r, project_names: bump(r.project_names, projectName, 6), categories: bump(r.categories, categoryId), paid_by: paidBy }));
   } catch {}
 }

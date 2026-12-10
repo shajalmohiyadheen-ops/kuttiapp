@@ -162,8 +162,9 @@ export interface Expense {
   external_id: string;
   client_id: string | null;
   wallet_id: string;
-  project_id: string;
-  category_id: string;
+  project_id: string | null;
+  project_name: string | null;   // typed or spoken by staff; accounts enter it in Odoo
+  category_id: string | null;
   paid_by: PaymentMethod;
   submitted_by: string;
   expense_date: string;

@@ -145,6 +145,12 @@ const en = {
   spent: 'Spent',
   closedMonths: 'Closed months',
   remarksOptional: 'Remarks (optional)',
+  projectHint: 'Type the project name, or hold the mic and say it. You can leave it empty.',
+  projectPlaceholder: 'e.g. ABB Dammam',
+  skip: 'Skip',
+  noProject: 'No project',
+  noCategories: 'No categories set up yet. Tap Skip, accounts will sort it.',
+  billOrRemarks: 'Add a bill photo or write remarks for expenses above {amount}',
 } as const;
 
 export type MessageKey = keyof typeof en;
