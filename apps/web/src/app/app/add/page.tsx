@@ -20,6 +20,7 @@ import { compressPhoto, readInvoiceQr } from "@/lib/photo";
 import { recentChoices, rememberChoices, saveAndSend, type Draft } from "@/lib/drafts";
 import { useVoice, voiceAvailable } from "@/lib/voice";
 import { MonthSelect, today } from "@/components/ui";
+import { VatSplitLine } from "@/components/vat-split";
 
 type Step = "photo" | "project" | "amount" | "category" | "paid" | "confirm" | "done";
 
@@ -47,6 +48,7 @@ export default function AddExpense() {
   const [month, setMonth] = useState(monthOf(today()));
   const [remarks, setRemarks] = useState("");
   const [vendor, setVendor] = useState("");
+  const [invoiceNo, setInvoiceNo] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<"sent" | "queued" | null>(null);
@@ -107,7 +109,7 @@ export default function AddExpense() {
       vat_amount: toDecimalString(vatH ?? 0),
       vendor,
       vendor_vat_number: qr?.vatNumber ?? "",
-      invoice_number: "",
+      invoice_number: invoiceNo,
       description: remarks,
       photo,
     };
@@ -206,6 +208,11 @@ export default function AddExpense() {
                 <input type="checkbox" checked={withVat} onChange={(e) => setWithVat(e.target.checked)} style={{ width: 24, height: 24 }} />
               </label>
             )}
+            <VatSplitLine total={amountH} vat={vatH} />
+            <label className="field">
+              {t("invoiceNumber")} (optional)
+              <input value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} />
+            </label>
             <Tap label={t("project")} value={projectName.trim() || "—"} onClick={() => setStep("project")} />
             <Tap label={t("category")} value={category?.name ?? "—"} onClick={() => setStep("category")} />
             <Tap label={t("paidBy")} value={paidBy === "card" ? `💳 ${t("card")}` : paidBy === "cash" ? `💵 ${t("cash")}` : "—"} onClick={() => setStep("paid")} />

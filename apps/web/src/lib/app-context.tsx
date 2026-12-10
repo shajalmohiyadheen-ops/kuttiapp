@@ -17,6 +17,8 @@ interface AppState {
   ready: boolean;
   session: Session | null;
   profile: Profile | null;
+  /** Replace the signed-in person's profile after they edit it (e.g. their birthday). */
+  setMyProfile: (p: Profile) => void;
   t: (key: MessageKey, vars?: Record<string, string>) => string;
   lookups: Lookups;
   reloadLookups: () => Promise<void>;
@@ -101,6 +103,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     reloadLookups().catch(console.error);
   }, [session, reloadLookups]);
 
+  const setMyProfile = useCallback((p: Profile) => {
+    setProfile(p);
+    try {
+      localStorage.setItem("xc.profile", JSON.stringify(p));
+    } catch {}
+  }, []);
+
   const value = useMemo<AppState>(() => {
     const maps = {
       profiles: new Map(lookups.profiles.map((p) => [p.id, p.full_name || p.email || "?"])),
@@ -112,6 +121,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ready,
       session,
       profile,
+      setMyProfile,
       t: (key, vars) => translate(key, vars),
       lookups,
       reloadLookups,
@@ -123,7 +133,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       recovering,
       endRecovery,
     };
-  }, [ready, session, profile, lookups, reloadLookups, recovering, endRecovery]);
+  }, [ready, session, profile, setMyProfile, lookups, reloadLookups, recovering, endRecovery]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

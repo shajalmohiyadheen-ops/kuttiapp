@@ -1,5 +1,12 @@
 // Excel building shared by the browser downloads and the weekly email job.
 
+import { fromDb, vatSplit, type VatPart } from "@expresscash/shared";
+
+/** A bill's 15% and 0% parts (one part for a single-rate bill). */
+export function vatParts(e: Record<string, unknown>): VatPart[] {
+  return vatSplit(fromDb(e.amount as string), fromDb(e.vat_amount as string));
+}
+
 export interface Sheet {
   name: string;
   columns: Array<{ header: string; key: string; width?: number; money?: boolean }>;
@@ -57,6 +64,7 @@ export function standardSheets(input: {
   const people = nm(input.profiles), projects = nm(input.projects), categories = nm(input.categories), wallets = nm(input.wallets);
   const live = input.expenses.filter((e) => e.status !== "reversed");
   const total = (rows: Array<Record<string, unknown>>, key = "amount") => rows.reduce((a, r) => a + Math.round(Number(r[key] ?? 0) * 100), 0) / 100;
+  const part = (rate: 0 | 15, k: "taxable" | "vat") => live.flatMap(vatParts).filter((p) => p.rate === rate).reduce((a, p) => a + p[k], 0) / 100;
   const cash = (input.cashMoves ?? []).filter((c) => c.status === "posted");
   const cashOf = (k: string) => cash.filter((c) => c.kind === k);
   const CASH_KIND: Record<string, string> = { withdrawal: "Withdrawn from card", deposit: "Put back on card", handover: "Handed to office" };
@@ -74,7 +82,9 @@ export function standardSheets(input: {
         { k: "Spent (card)", v: total(live.filter((e) => e.paid_by === "card")), n: live.filter((e) => e.paid_by === "card").length },
         { k: "Spent (cash)", v: total(live.filter((e) => e.paid_by === "cash")), n: live.filter((e) => e.paid_by === "cash").length },
         { k: "Spent (total)", v: total(live), n: live.length },
-        { k: "VAT", v: total(live, "vat_amount") },
+        { k: "Taxable at 15%", v: part(15, "taxable") },
+        { k: "VAT (15%)", v: total(live, "vat_amount") },
+        { k: "0% / no VAT", v: part(0, "taxable") },
         { k: "Not checked yet", v: total(live.filter((e) => !e.checked_by)), n: live.filter((e) => !e.checked_by).length },
         { k: "Reversed (not counted)", v: total(input.expenses.filter((e) => e.status === "reversed")), n: input.expenses.filter((e) => e.status === "reversed").length },
         { k: "Cash withdrawn from cards", v: total(cashOf("withdrawal")), n: cashOf("withdrawal").length },
@@ -114,15 +124,22 @@ export function standardSheets(input: {
         { header: "Vendor VAT no.", key: "vendor_vat_number" },
         { header: "Invoice no.", key: "invoice_number" },
         { header: "Remarks", key: "description", width: 34 },
-        { header: "Amount", key: "amount", money: true },
-        { header: "VAT", key: "vat_amount", money: true },
+        { header: "VAT %", key: "rate", width: 7 },
+        { header: "Taxable", key: "taxable", money: true },
+        { header: "VAT", key: "vat", money: true },
+        { header: "Total", key: "total", money: true },
         { header: "Status", key: "status", width: 10 },
         { header: "Checked by", key: "checker" },
         { header: "Check note", key: "check_note", width: 24 },
         { header: "Bill file", key: "bill", width: 30 },
       ],
-      rows: input.expenses.map((e) => ({
+      // a bill with 15% and 0% items gets one row per rate; Total still adds up to the bill
+      rows: input.expenses.flatMap((e) => vatParts(e).map((p) => ({
         ...e,
+        rate: `${p.rate}%`,
+        taxable: p.taxable / 100,
+        vat: p.vat / 100,
+        total: p.total / 100,
         month: String(e.period_month ?? "").slice(0, 7),
         person: people.get(e.submitted_by as string),
         wallet: wallets.get(e.wallet_id as string),
@@ -131,7 +148,7 @@ export function standardSheets(input: {
         checker: e.checked_by ? people.get(e.checked_by as string) : "",
         status: e.status === "reversed" ? `reversed: ${e.reversal_reason ?? ""}` : "saved",
         bill: e.invoice_path && input.invoiceName ? input.invoiceName(e) : e.invoice_path ? "yes" : "",
-      })),
+      }))),
     },
     {
       name: "Transfers in",

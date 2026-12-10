@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { invoicePath, monthLabel, monthOf, parseAmount, toDecimalString, vatFromInclusive, type Expense, type PaymentMethod } from "@expresscash/shared";
+import { VatSplitLine } from "@/components/vat-split";
 import { useApp } from "@/lib/app-context";
 import { supabase, must, signedUrl } from "@/lib/supabase";
 import { compressPhoto } from "@/lib/photo";
@@ -106,6 +107,7 @@ function EditForm({ e, categories, onCancel, onSaved }: {
   const [date, setDate] = useState(e.expense_date);
   const [month, setMonth] = useState(e.period_month);
   const [vendor, setVendor] = useState(e.vendor ?? "");
+  const [invoiceNo, setInvoiceNo] = useState(e.invoice_number ?? "");
   const [remarks, setRemarks] = useState(e.description ?? "");
   const [newPhoto, setNewPhoto] = useState<Blob | null>(null);
   const [busy, setBusy] = useState(false);
@@ -139,6 +141,7 @@ function EditForm({ e, categories, onCancel, onSaved }: {
           expense_date: date,
           period_month: month,
           vendor: vendor.trim(),
+          invoice_number: invoiceNo.trim() || null,
           description: remarks.trim() || null,
           invoice_path,
         }).eq("id", e.id).select().single(),
@@ -174,6 +177,7 @@ function EditForm({ e, categories, onCancel, onSaved }: {
       <button className="linkbtn" style={{ justifySelf: "start" }} onClick={() => { const a = parseAmount(amount); if (a) setVat(toDecimalString(vatFromInclusive(a))); }}>
         Work out 15% VAT from the amount
       </button>
+      <VatSplitLine total={parseAmount(amount)} vat={parseAmount(vat || "0")} />
       <div className="twin">
         <button className={`choice${paidBy === "card" ? " on" : ""}`} onClick={() => setPaidBy("card")}>💳 {t("card")}</button>
         <button className={`choice${paidBy === "cash" ? " on" : ""}`} onClick={() => setPaidBy("cash")}>💵 {t("cash")}</button>
@@ -188,6 +192,9 @@ function EditForm({ e, categories, onCancel, onSaved }: {
       </div>
       <label className="field">{t("vendor")}
         <input value={vendor} onChange={(x) => setVendor(x.target.value)} />
+      </label>
+      <label className="field">{t("invoiceNumber")} (optional)
+        <input value={invoiceNo} onChange={(x) => setInvoiceNo(x.target.value)} />
       </label>
       <label className="field">{t("remarks")}
         <textarea rows={3} value={remarks} placeholder={t("remarksHint")} onChange={(x) => setRemarks(x.target.value)} />
