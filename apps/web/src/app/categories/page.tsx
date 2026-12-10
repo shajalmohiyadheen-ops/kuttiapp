@@ -8,7 +8,7 @@ import { CrudPage } from "@/components/crud";
 export default function CategoriesPage() {
   const { t } = useApp();
   return (
-    <RequireRole roles={["admin"]}>
+    <RequireRole roles={["admin", "accounts"]}>
       <p className="muted">
         Untick <strong>{t("receiptRequired")}</strong> for spend that never has a bill, such as cash paid to outside labour. Staff can then save it without a photo, but
         must write remarks (which project, who was paid).
