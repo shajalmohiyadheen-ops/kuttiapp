@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabase";
 import type { MessageKey, UserRole } from "@expresscash/shared";
 import { ErrorText, Field, ThemeToggle, Wordmark } from "./ui";
 import { Bell, flagItems, useFlags } from "./bell";
+import { BirthdayLayer, openBirthday } from "./birthday";
 
 const NAV: Array<{ href: string; key: MessageKey; roles: UserRole[] }> = [
   { href: "/", key: "dashboard", roles: ["admin", "accounts"] },
@@ -52,7 +53,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </div>
     );
   }
-  if (isPhoneApp) return <>{children}</>;
+  if (isPhoneApp)
+    return (
+      <>
+        {children}
+        <BirthdayLayer />
+      </>
+    );
   if (profile.role === "custodian") return null;
 
   const items = NAV.filter((n) => n.roles.includes(profile.role));
@@ -76,6 +83,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <br />
           {t(profile.role)}
         </div>
+        <a href="#" onClick={(e) => (e.preventDefault(), openBirthday())}>
+          🎂 My birthday
+        </a>
         <a href="#" onClick={(e) => (e.preventDefault(), supabase().auth.signOut())}>
           {t("signOut")}
         </a>
@@ -86,6 +96,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
         {children}
       </main>
+      <BirthdayLayer />
     </div>
   );
 }

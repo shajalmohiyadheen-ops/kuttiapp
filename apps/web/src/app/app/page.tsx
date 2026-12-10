@@ -9,6 +9,7 @@ import { supabase, must } from "@/lib/supabase";
 import { listDrafts, syncDrafts, type Draft } from "@/lib/drafts";
 import { Money, ThemeSwitch, ThemeToggle, Wordmark, useLive } from "@/components/ui";
 import { Bell, flagItems, useFlags } from "@/components/bell";
+import { openBirthday } from "@/components/birthday";
 
 interface HomeData {
   wallet: WalletBalance | null;
@@ -130,6 +131,7 @@ export default function PhoneHome() {
           <div className="muted small">{profile?.full_name || profile?.email}</div>
           <ThemeToggle />
           <Link href="/app/install" className="btn" style={{ textAlign: "center" }}>📲 {t("installApp")}</Link>
+          <button className="btn" onClick={() => (setMenu(false), openBirthday())}>🎂 My birthday</button>
           <ChangePassword />
           {profile && profile.role !== "custodian" && <Link href="/">← Admin screens</Link>}
           <button className="btn" onClick={() => supabase().auth.signOut()}>{t("signOut")}</button>

@@ -15,6 +15,9 @@ export interface Profile {
   phone: string | null;
   role: UserRole;
   active: boolean;
+  /** Birthday, day and month only (no year). Both null until the person gives it. */
+  birth_day?: number | null;
+  birth_month?: number | null;
 }
 
 /** One wallet per card holder: the card plus any cash withdrawn from it. */
