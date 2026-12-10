@@ -177,7 +177,7 @@ function EditForm({ e, categories, onCancel, onSaved }: {
       <button className="linkbtn" style={{ justifySelf: "start" }} onClick={() => { const a = parseAmount(amount); if (a) setVat(toDecimalString(vatFromInclusive(a))); }}>
         Work out 15% VAT from the amount
       </button>
-      <VatSplitLine total={parseAmount(amount)} vat={parseAmount(vat || "0")} />
+      <VatSplitLine total={parseAmount(amount)} vat={parseAmount(vat || "0")} noInvoice={!e.vendor_vat_number && !invoiceNo.trim()} />
       <div className="twin">
         <button className={`choice${paidBy === "card" ? " on" : ""}`} onClick={() => setPaidBy("card")}>💳 {t("card")}</button>
         <button className={`choice${paidBy === "cash" ? " on" : ""}`} onClick={() => setPaidBy("cash")}>💵 {t("cash")}</button>

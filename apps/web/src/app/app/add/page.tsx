@@ -41,7 +41,8 @@ export default function AddExpense() {
   const [projectId, setProjectId] = useState<string | null>(null);
   const [projectName, setProjectName] = useState("");
   const [amount, setAmount] = useState("");
-  const [withVat, setWithVat] = useState(true);
+  // null = staff haven't touched it: VAT only when there's a bill photo (no bill = no tax invoice = no VAT)
+  const [vatTicked, setWithVat] = useState<boolean | null>(null);
   const [categoryId, setCategoryId] = useState("");
   const [paidBy, setPaidBy] = useState<PaymentMethod | "">("");
   const [date, setDate] = useState(today());
@@ -56,6 +57,7 @@ export default function AddExpense() {
 
   const category = categories.find((c) => c.id === categoryId);
   const amountH = parseAmount(amount);
+  const withVat = vatTicked ?? !!photo;
   const vatH = qr ? parseAmount(qr.vat) : withVat && amountH ? vatFromInclusive(amountH) : 0;
 
   useEffect(() => () => void (photoUrl && URL.revokeObjectURL(photoUrl)), [photoUrl]);
@@ -208,7 +210,7 @@ export default function AddExpense() {
                 <input type="checkbox" checked={withVat} onChange={(e) => setWithVat(e.target.checked)} style={{ width: 24, height: 24 }} />
               </label>
             )}
-            <VatSplitLine total={amountH} vat={vatH} />
+            <VatSplitLine total={amountH} vat={vatH} noInvoice={!qr && !invoiceNo.trim()} />
             <label className="field">
               {t("invoiceNumber")} (optional)
               <input value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} />
