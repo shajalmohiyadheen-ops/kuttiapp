@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { parseAmount, toDecimalString, vatFromInclusive, invoicePath, formatSar, monthLabel, monthOf, type Expense, type PaymentMethod } from "@expresscash/shared";
+import { fromDb, parseAmount, toDecimalString, vatFromInclusive, invoicePath, formatSar, monthLabel, monthOf, type Expense, type PaymentMethod } from "@expresscash/shared";
 import { useApp } from "@/lib/app-context";
+import { VatSplitLine } from "./vat-split";
 import { supabase, must, signedUrl } from "@/lib/supabase";
 import { ErrorText, Field, Modal, Money, MonthSelect, PaidBy, StatusBadge, fmtDateTime, today, useAction, useLoad } from "./ui";
 
@@ -79,6 +80,14 @@ export function ExpenseDetail({ expense, onClose, onChanged }: { expense: Expens
   const isAdmin = profile?.role === "admin";
   const canCheck = (profile?.role === "admin" || profile?.role === "accounts") && expense.status === "recorded";
   const isPdf = expense.invoice_path?.toLowerCase().endsWith(".pdf");
+  const [invoiceNo, setInvoiceNo] = useState(expense.invoice_number ?? "");
+  // accounts type the bill number while looking at the photo (the QR code doesn't carry it)
+  const canEditInvoiceNo = expense.status === "recorded" && (isAdmin || (canCheck && !expense.checked_by));
+
+  async function saveInvoiceNo() {
+    const ok = await action.run(async () => must(await supabase().rpc("set_invoice_number", { p_id: expense.id, p_number: invoiceNo })));
+    if (ok) onChanged();
+  }
 
   async function setChecked(checked: boolean) {
     const ok = await action.run(async () => must(await supabase().rpc("set_checked", { p_id: expense.id, p_checked: checked, p_note: note || null })));
@@ -103,7 +112,7 @@ export function ExpenseDetail({ expense, onClose, onChanged }: { expense: Expens
           <dt>{t("paidBy")}</dt>
           <dd><PaidBy value={expense.paid_by} /></dd>
           <dt>{t("vat")}</dt>
-          <dd><Money value={expense.vat_amount} /></dd>
+          <dd><Money value={expense.vat_amount} /><VatSplitLine total={fromDb(expense.amount)} vat={fromDb(expense.vat_amount)} /></dd>
           <dt>{t("date")}</dt>
           <dd>{expense.expense_date}</dd>
           <dt>{t("month")}</dt>
@@ -119,7 +128,16 @@ export function ExpenseDetail({ expense, onClose, onChanged }: { expense: Expens
           <dt>{t("vendorVat")}</dt>
           <dd>{expense.vendor_vat_number || "—"}</dd>
           <dt>{t("invoiceNumber")}</dt>
-          <dd>{expense.invoice_number || "—"}</dd>
+          <dd>
+            {canEditInvoiceNo ? (
+              <span className="row">
+                <input value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} placeholder="From the bill photo" style={{ flex: 1 }} />
+                <button disabled={action.busy || invoiceNo.trim() === (expense.invoice_number ?? "")} onClick={saveInvoiceNo}>{t("save")}</button>
+              </span>
+            ) : (
+              expense.invoice_number || "—"
+            )}
+          </dd>
           <dt>{t("remarks")}</dt>
           <dd>{expense.description || "—"}</dd>
           <dt>{t("checked")}</dt>
@@ -304,6 +322,7 @@ export function NewExpense({ onClose, onSaved }: { onClose: () => void; onSaved:
             <input inputMode="decimal" value={f.vat_amount} onChange={set("vat_amount")} style={{ flex: 1 }} />
             <button type="button" disabled={amountH === null} onClick={() => amountH !== null && setF({ ...f, vat_amount: toDecimalString(vatFromInclusive(amountH)) })}>15%</button>
           </div>
+          <VatSplitLine total={amountH} vat={parseAmount(f.vat_amount || "0")} />
         </Field>
         <Field label={t("vendor")}>
           <input value={f.vendor} onChange={set("vendor")} />

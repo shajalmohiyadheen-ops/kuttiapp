@@ -53,6 +53,16 @@ const spent = live.reduce((a, e) => a + Number(e.amount), 0);
 const vat = live.reduce((a, e) => a + Number(e.vat_amount), 0);
 const transferred = topups.filter((t) => t.status === "posted").reduce((a, t) => a + Number(t.amount), 0);
 
+// A bill's 15% and 0% parts; same rule as vatSplit in packages/shared/src/money.ts.
+function vatSplit(e) {
+  const total = Math.round(Number(e.amount) * 100), vat = Math.max(0, Math.round(Number(e.vat_amount) * 100));
+  const part = (rate, taxable, v) => ({ rate: `${rate}%`, taxable: taxable / 100, vat: v / 100, total: (taxable + v) / 100 });
+  if (vat <= 0) return [part(0, total, 0)];
+  const taxable15 = Math.round(vat / 0.15), zero = total - taxable15 - vat;
+  if (zero <= 5) return [part(15, total - vat, vat)];
+  return [part(15, taxable15, vat), part(0, zero, 0)];
+}
+
 // ---- Excel
 const wb = new ExcelJS.Workbook();
 wb.creator = "Express Cash";
@@ -66,8 +76,8 @@ const sheet = (name, columns, rows) => {
 sheet("Wallets", [["Wallet", "name", 24], ["Holder", "custodian_name", 20], ["On card", "card_balance", 14, 1], ["Cash in hand", "cash_in_hand", 14, 1], ["Total", "available_balance", 14, 1], ["Not checked", "unchecked_count", 12]],
   balances.map((b) => ({ ...b, card_balance: Number(b.card_balance), cash_in_hand: Number(b.cash_in_hand), available_balance: Number(b.available_balance) })));
 sheet("Warnings", [["Wallet", "wallet_name", 24], ["Warning", "message", 90]], flags);
-sheet("Expenses", [["Date", "expense_date", 12], ["ID", "external_id"], ["Staff", "person", 18], ["Wallet", "wallet", 20], ["Paid by", "paid_by", 8], ["Project", "project", 24], ["Category", "category", 16], ["Vendor", "vendor", 20], ["Remarks", "description", 34], ["Taxable", "taxable", 12, 1], ["VAT", "vat_amount", 10, 1], ["Total", "amount", 12, 1], ["Status", "status", 10], ["Checked", "checked", 9]],
-  expenses.map((e) => ({ ...e, amount: Number(e.amount), vat_amount: Number(e.vat_amount), taxable: Number(e.vat_amount) > 0 ? (Math.round(Number(e.amount) * 100) - Math.round(Number(e.vat_amount) * 100)) / 100 : 0, person: people.get(e.submitted_by), wallet: wal.get(e.wallet_id), project: proj.get(e.project_id), category: cat.get(e.category_id), checked: e.checked_by ? "yes" : "" })));
+sheet("Expenses", [["Date", "expense_date", 12], ["ID", "external_id"], ["Staff", "person", 18], ["Wallet", "wallet", 20], ["Paid by", "paid_by", 8], ["Project", "project", 24], ["Category", "category", 16], ["Vendor", "vendor", 20], ["Remarks", "description", 34], ["VAT %", "rate", 7], ["Taxable", "taxable", 12, 1], ["VAT", "vat", 10, 1], ["Total", "total", 12, 1], ["Status", "status", 10], ["Checked", "checked", 9]],
+  expenses.flatMap((e) => vatSplit(e).map((p) => ({ ...e, ...p, person: people.get(e.submitted_by), wallet: wal.get(e.wallet_id), project: e.project_name || proj.get(e.project_id), category: cat.get(e.category_id), checked: e.checked_by ? "yes" : "" }))));
 sheet("Transfers in", [["Date", "transfer_date", 12], ["ID", "external_id"], ["Wallet", "wallet", 22], ["Reference", "reference", 24], ["Amount", "amount", 12, 1], ["Status", "status", 10]],
   topups.map((t) => ({ ...t, amount: Number(t.amount), wallet: wal.get(t.wallet_id) })));
 const KIND = { withdrawal: "Withdrawn from card", deposit: "Put back on card", handover: "Handed to office" };

@@ -147,6 +147,7 @@ select pg_temp.eq((select amount from expenses where id = '50000000-0000-0000-00
 select pg_temp.expect_error($$update expenses set status = 'reversed' where id = '50000000-0000-0000-0000-000000000002'$$, 'row-level security|reversal_complete');
 select pg_temp.expect_error($$select set_checked('50000000-0000-0000-0000-000000000002', true)$$, 'only accounts and finance');
 select pg_temp.expect_error($$select reverse_expense('50000000-0000-0000-0000-000000000002', 'x')$$, 'only finance admins');
+select pg_temp.expect_error($$select set_invoice_number('50000000-0000-0000-0000-000000000002', 'INV-1')$$, 'only accounts and finance');
 
 -- months
 select pg_temp.expect_error($$insert into expenses (wallet_id, project_id, category_id, paid_by, amount, period_month) values
@@ -163,6 +164,7 @@ select pg_temp.eq((select count(*) from wallets), 2::bigint, 'accounts sees ever
 select pg_temp.eq((select count(*) from expenses), 4::bigint, 'accounts sees every expense');
 select pg_temp.eq((select count(*) > 0 from audit_log), true, 'accounts reads the audit log');
 select pg_temp.eq((select checked_by from set_checked('50000000-0000-0000-0000-000000000001', true, 'matches bank')), (select acc from ids), 'accounts ticks an entry as checked');
+select pg_temp.eq((select invoice_number from set_invoice_number('50000000-0000-0000-0000-000000000002', ' INV-2041 ')), 'INV-2041', 'accounts types the invoice number from the bill');
 update expenses set amount = 1 where id = '50000000-0000-0000-0000-000000000002';  -- no update policy: matches nothing
 select pg_temp.eq((select amount from expenses where id = '50000000-0000-0000-0000-000000000002'), 90.00::numeric(14,2), 'accounts cannot edit entries');
 select pg_temp.expect_error($$select close_month((date_trunc('month', current_date) - interval '1 month')::date, 'x')$$, 'only finance admins');
