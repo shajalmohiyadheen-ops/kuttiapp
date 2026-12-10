@@ -88,10 +88,12 @@ function Topups() {
               <strong><Money value={r.amount} direction="in" /></strong>
             </div>
             <div className="row-card-main">{name("wallets", r.wallet_id)}</div>
-            <div className="row-card-bottom">
-              <span className="small muted">{t(r.method === "cash" ? "cash" : r.method)}{r.reference ? ` · ${r.reference}` : ""} · {r.external_id}</span>
-              <StatusBadge status={r.status} />
-            </div>
+            {(r.reference || r.status === "reversed") && (
+              <div className="row-card-bottom">
+                <span className="small muted">{r.reference}</span>
+                {r.status === "reversed" && <StatusBadge status="reversed" />}
+              </div>
+            )}
           </button>
         ))}
         {rows.length === 0 && <p className="muted">{t("noData")}</p>}
