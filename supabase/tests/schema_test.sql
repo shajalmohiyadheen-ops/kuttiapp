@@ -365,6 +365,17 @@ select pg_temp.expect_error($$insert into categories (name) values ('Staff added
 update categories set name = 'hacked' where id = '20000000-0000-0000-0000-0000000000a1';
 select pg_temp.eq((select name from categories where id = '20000000-0000-0000-0000-0000000000a1'), 'Accounts added', 'staff cannot edit a category');
 
+
+-- ---------------------------------------------------------------- birthday
+select pg_temp.as_user((select c1 from ids));
+update profiles set birth_day = 29, birth_month = 2 where id = '00000000-0000-0000-0000-0000000000c1';
+select pg_temp.eq((select birth_month from profiles where id = '00000000-0000-0000-0000-0000000000c1'), 2::smallint, 'staff can set their own birthday');
+update profiles set birth_day = 1, birth_month = 1 where id = '00000000-0000-0000-0000-0000000000c2';
+select pg_temp.eq((select birth_day from profiles where id = '00000000-0000-0000-0000-0000000000c2'), null::smallint, 'staff cannot set someone else''s birthday');
+select pg_temp.expect_error($$update profiles set birth_day = 31, birth_month = 4 where id = '00000000-0000-0000-0000-0000000000c1'$$, 'profiles_birthday_valid');
+select pg_temp.expect_error($$update profiles set birth_day = 5, birth_month = null where id = '00000000-0000-0000-0000-0000000000c1'$$, 'profiles_birthday_valid');
+
 reset role;
 \o
 \echo 'ALL DATABASE TESTS PASSED'
+
