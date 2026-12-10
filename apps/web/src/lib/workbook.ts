@@ -32,6 +32,16 @@ export async function buildWorkbook(sheets: Sheet[]): Promise<ArrayBuffer> {
   return (await wb.xlsx.writeBuffer()) as ArrayBuffer;
 }
 
+/**
+ * Taxable value of an expense: the total minus VAT, for bills that carry VAT.
+ * Bills with no VAT (labour, exempt items) are not taxable, so 0.
+ */
+export function taxableOf(e: Record<string, unknown>): number {
+  const total = Math.round(Number(e.amount ?? 0) * 100);
+  const vat = Math.round(Number(e.vat_amount ?? 0) * 100);
+  return vat > 0 ? (total - vat) / 100 : 0;
+}
+
 interface Named {
   id: string;
   name?: string;
@@ -74,6 +84,7 @@ export function standardSheets(input: {
         { k: "Spent (card)", v: total(live.filter((e) => e.paid_by === "card")), n: live.filter((e) => e.paid_by === "card").length },
         { k: "Spent (cash)", v: total(live.filter((e) => e.paid_by === "cash")), n: live.filter((e) => e.paid_by === "cash").length },
         { k: "Spent (total)", v: total(live), n: live.length },
+        { k: "Taxable (bills with VAT, excl. VAT)", v: live.reduce((a, e) => a + Math.round(taxableOf(e) * 100), 0) / 100 },
         { k: "VAT", v: total(live, "vat_amount") },
         { k: "Not checked yet", v: total(live.filter((e) => !e.checked_by)), n: live.filter((e) => !e.checked_by).length },
         { k: "Reversed (not counted)", v: total(input.expenses.filter((e) => e.status === "reversed")), n: input.expenses.filter((e) => e.status === "reversed").length },
@@ -114,8 +125,9 @@ export function standardSheets(input: {
         { header: "Vendor VAT no.", key: "vendor_vat_number" },
         { header: "Invoice no.", key: "invoice_number" },
         { header: "Remarks", key: "description", width: 34 },
-        { header: "Amount", key: "amount", money: true },
+        { header: "Taxable", key: "taxable", money: true },
         { header: "VAT", key: "vat_amount", money: true },
+        { header: "Total", key: "amount", money: true },
         { header: "Status", key: "status", width: 10 },
         { header: "Checked by", key: "checker" },
         { header: "Check note", key: "check_note", width: 24 },
@@ -124,6 +136,7 @@ export function standardSheets(input: {
       rows: input.expenses.map((e) => ({
         ...e,
         month: String(e.period_month ?? "").slice(0, 7),
+        taxable: taxableOf(e),
         person: people.get(e.submitted_by as string),
         wallet: wallets.get(e.wallet_id as string),
         project: (e.project_name as string) || projects.get(e.project_id as string) || "",
