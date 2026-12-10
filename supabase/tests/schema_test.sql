@@ -337,6 +337,20 @@ insert into storage.objects (bucket_id, name) values ('invoices', '00000000-0000
 select pg_temp.as_user((select acc from ids));
 select pg_temp.eq((select count(*) from storage.objects where bucket_id = 'invoices'), 1::bigint, 'accounts can read every invoice');
 
+-- ---------------------------------------------------------------- accounts handle transfers
+select pg_temp.as_user((select acc from ids));
+insert into topups (id, wallet_id, amount, reference) values ('40000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-000000000002', 50, 'accounts transfer');
+select pg_temp.eq((select created_by from topups where id = '40000000-0000-0000-0000-0000000000a1'), (select acc from ids), 'accounts can add a transfer');
+update topups set amount = 1 where id = '40000000-0000-0000-0000-0000000000a1';
+select pg_temp.eq((select amount from topups where id = '40000000-0000-0000-0000-0000000000a1'), 50.00::numeric(14,2), 'accounts cannot edit a transfer');
+select reverse_topup('40000000-0000-0000-0000-0000000000a1', 'Wrong wallet');
+select pg_temp.eq((select status::text from topups where id = '40000000-0000-0000-0000-0000000000a1'), 'reversed', 'accounts can reverse a transfer');
+insert into storage.objects (bucket_id, name) values ('attachments', '00000000-0000-0000-0000-0000000000d1/2026/slip.jpg');
+select pg_temp.expect_error($$insert into storage.objects (bucket_id, name) values ('attachments', '00000000-0000-0000-0000-0000000000c1/2026/slip.jpg')$$, 'row-level security');
+select pg_temp.as_user((select c1 from ids));
+select pg_temp.expect_error($$select reverse_topup('40000000-0000-0000-0000-000000000001', 'x')$$, 'only accounts');
+select pg_temp.expect_error($$insert into storage.objects (bucket_id, name) values ('attachments', '00000000-0000-0000-0000-0000000000c1/2026/slip.jpg')$$, 'row-level security');
+
 reset role;
 \o
 \echo 'ALL DATABASE TESTS PASSED'
