@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { type Expense } from "@expresscash/shared";
+import { fromDb, type Expense } from "@expresscash/shared";
+import { VatSplitLine } from "@/components/vat-split";
 import { useApp } from "@/lib/app-context";
 import { supabase, must } from "@/lib/supabase";
 import { RequireRole } from "@/components/shell";
@@ -50,8 +51,18 @@ function Review() {
   const rows = (list.data?.rows ?? []).filter((r) => !gone.has(r.id));
   const urls = list.data?.urls ?? {};
 
+  // bill numbers typed on the cards, saved when the bill is ticked
+  const [invoiceNos, setInvoiceNos] = useState<Record<string, string>>({});
+
   async function mark(e: Expense, checked: boolean) {
-    const ok = await action.run(async () => must(await supabase().rpc("set_checked", { p_id: e.id, p_checked: checked, p_note: e.check_note })));
+    const ok = await action.run(async () => {
+      const typed = invoiceNos[e.id];
+      if (checked && typed !== undefined && typed.trim() !== (e.invoice_number ?? "")) {
+        must(await supabase().rpc("set_invoice_number", { p_id: e.id, p_number: typed }));
+      }
+      must(await supabase().rpc("set_checked", { p_id: e.id, p_checked: checked, p_note: e.check_note }));
+      return true;
+    });
     if (ok) setGone((g) => new Set(g).add(e.id));
   }
 
@@ -95,7 +106,21 @@ function Review() {
                 <div><span className="muted small">{t("project")}:</span> {e.project_name || name("projects", e.project_id) || "—"}</div>
                 <div><span className="muted small">{t("category")}:</span> {e.category_id ? name("categories", e.category_id) : "—"}</div>
                 {e.vendor && <div><span className="muted small">{t("vendor")}:</span> {e.vendor}</div>}
+                <VatSplitLine total={fromDb(e.amount)} vat={fromDb(e.vat_amount)} />
                 <div><span className="muted small">{t("remarks")}:</span> {e.description || "—"}</div>
+                {tab === "todo" ? (
+                  <label className="small">
+                    <span className="muted">{t("invoiceNumber")}:</span>{" "}
+                    <input
+                      value={invoiceNos[e.id] ?? e.invoice_number ?? ""}
+                      onChange={(x) => setInvoiceNos({ ...invoiceNos, [e.id]: x.target.value })}
+                      placeholder="From the bill"
+                      style={{ width: "10em" }}
+                    />
+                  </label>
+                ) : (
+                  <div><span className="muted small">{t("invoiceNumber")}:</span> {e.invoice_number || "—"}</div>
+                )}
                 <div className="muted small">{name("profiles", e.submitted_by)} · {e.expense_date} · {e.external_id}</div>
               </div>
               <div className="review-actions">

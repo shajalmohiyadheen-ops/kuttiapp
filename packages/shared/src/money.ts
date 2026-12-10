@@ -58,3 +58,30 @@ export function vatFromInclusive(totalHalalas: number, rate = 0.15): number {
 export function sum(values: Array<number | string | null | undefined>): number {
   return values.reduce<number>((acc, v) => acc + fromDb(v), 0);
 }
+
+export interface VatPart {
+  /** VAT rate in percent: 15 or 0 (zero-rated / exempt / no VAT). */
+  rate: 15 | 0;
+  taxable: number; // halalas, excluding VAT
+  vat: number;     // halalas
+  total: number;   // halalas, taxable + vat
+}
+
+/**
+ * Split a VAT-inclusive bill into its 15% part and its 0% part, using only the total and the VAT.
+ * KSA has one standard rate (15%), so a bill whose VAT is less than 15% of (total - VAT) must also
+ * carry zero-rated or exempt items: the 15% part is VAT / 0.15, the rest is 0%.
+ * Differences of a few halalas from line-by-line rounding on the bill stay in the 15% part.
+ * Returns one part for a single-rate bill, two for a mixed one. Totals always add back to the bill.
+ */
+export function vatSplit(totalHalalas: number, vatHalalas: number, tolerance = 5): VatPart[] {
+  const total = Math.round(totalHalalas), vat = Math.max(0, Math.round(vatHalalas));
+  if (vat <= 0) return [{ rate: 0, taxable: total, vat: 0, total }];
+  const taxable15 = Math.round(vat / 0.15);
+  const zero = total - taxable15 - vat;
+  if (zero <= tolerance) return [{ rate: 15, taxable: total - vat, vat, total }];
+  return [
+    { rate: 15, taxable: taxable15, vat, total: taxable15 + vat },
+    { rate: 0, taxable: zero, vat: 0, total: zero },
+  ];
+}

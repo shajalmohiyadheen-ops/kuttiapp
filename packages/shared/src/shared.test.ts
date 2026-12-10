@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildZatcaQr, formatSar, parseAmount, parseZatcaQr, toDecimalString, vatFromInclusive, sum, t } from './index';
+import { vatSplit, buildZatcaQr, formatSar, parseAmount, parseZatcaQr, toDecimalString, vatFromInclusive, sum, t } from './index';
 
 describe('money', () => {
   it('parses common inputs to halalas', () => {
@@ -51,5 +51,18 @@ describe('ZATCA QR', () => {
 describe('i18n', () => {
   it('fills variables', () => {
     expect(t('invoiceRequired', { amount: 'SAR 100.00' })).toBe('A bill photo is required above SAR 100.00');
+  });
+
+  it('splits a bill into its 15% and 0% parts', () => {
+    expect(vatSplit(11500, 1500)).toEqual([{ rate: 15, taxable: 10000, vat: 1500, total: 11500 }]);
+    expect(vatSplit(120000, 0)).toEqual([{ rate: 0, taxable: 120000, vat: 0, total: 120000 }]);
+    // 100 at 15% + 50 at 0%
+    expect(vatSplit(16500, 1500)).toEqual([
+      { rate: 15, taxable: 10000, vat: 1500, total: 11500 },
+      { rate: 0, taxable: 5000, vat: 0, total: 5000 },
+    ]);
+    // line rounding of a halala or two stays in the 15% part
+    expect(vatSplit(9000, 1174)).toEqual([{ rate: 15, taxable: 7826, vat: 1174, total: 9000 }]);
+    expect(vatSplit(155250, 20250)).toEqual([{ rate: 15, taxable: 135000, vat: 20250, total: 155250 }]);
   });
 });
