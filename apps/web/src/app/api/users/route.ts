@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 // User management that needs the service role key (which must stay on the server):
 //   POST  creates a login       { email, full_name, role, password }
-//   PATCH resets a password     { id, password }
+//   PATCH resets a password     { id, password } and closes their open reset request
 // Only an active admin may call either.
 
 const ROLES = ["admin", "accounts", "custodian"];
@@ -49,5 +49,7 @@ export async function PATCH(request: Request) {
   if ((body.password ?? "").length < 8) return Response.json({ error: "Password must be at least 8 characters" }, { status: 400 });
   const { error } = await ctx.admin.auth.admin.updateUserById(body.id, { password: body.password });
   if (error) return Response.json({ error: error.message }, { status: 400 });
+  // closes any "Forgot password?" request from this person
+  await ctx.admin.from("password_reset_requests").update({ done_at: new Date().toISOString(), done_by: ctx.callerId }).eq("user_id", body.id).is("done_at", null);
   return Response.json({ ok: true });
 }

@@ -381,6 +381,27 @@ insert into expenses (id, wallet_id, category_id, paid_by, amount, vat_amount, d
   ('50000000-0000-0000-0000-0000000000b1', '10000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', 'cash', 150, 0, 'Tea and water for site, no bill');
 select pg_temp.eq((select count(*) from expenses where id = '50000000-0000-0000-0000-0000000000b1'), 1::bigint, 'bill category saves without a photo when remarks are written');
 
+-- ---------------------------------------------------------------- forgot password
+reset role;
+insert into password_reset_requests (user_id) values ('00000000-0000-0000-0000-0000000000c1');
+select pg_temp.expect_error($$insert into password_reset_requests (user_id) values ('00000000-0000-0000-0000-0000000000c1')$$, 'password_reset_requests_one_open');
+set role authenticated;
+select pg_temp.as_user((select c2 from ids));
+select pg_temp.eq((select count(*) from password_reset_requests), 0::bigint, 'staff cannot see reset requests');
+select pg_temp.expect_error($$insert into password_reset_requests (user_id) values ('00000000-0000-0000-0000-0000000000c2')$$, 'row-level security');
+select pg_temp.as_user((select acc from ids));
+select pg_temp.eq((select count(*) from password_reset_requests), 0::bigint, 'accounts cannot see reset requests');
+select pg_temp.as_user((select admin from ids));
+select pg_temp.eq((select count(*) from password_reset_requests where done_at is null), 1::bigint, 'admin sees open reset request');
+select pg_temp.as_user((select c2 from ids));
+select finish_password_reset();
+select pg_temp.as_user((select admin from ids));
+select pg_temp.eq((select count(*) from password_reset_requests where done_at is null), 1::bigint, 'finishing only closes your own request');
+select pg_temp.as_user((select c1 from ids));
+select finish_password_reset();
+select pg_temp.as_user((select admin from ids));
+select pg_temp.eq((select count(*) from password_reset_requests where done_at is null), 0::bigint, 'person closes own request after new password');
+
 reset role;
 \o
 \echo 'ALL DATABASE TESTS PASSED'

@@ -24,6 +24,9 @@ interface AppState {
   reloadLookups: () => Promise<void>;
   name: (map: "profiles" | "projects" | "categories" | "wallets", id: string | null | undefined) => string;
   setting: (key: string, fallback: number) => number;
+  /** true after opening the link in a "reset your password" email, until a new password is saved */
+  recovering: boolean;
+  endRecovery: () => void;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -34,6 +37,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [lookups, setLookups] = useState<Lookups>(empty);
+  // read the email link before the Supabase client consumes and clears the URL hash
+  const [recovering, setRecovering] = useState(() => typeof window !== "undefined" && /type=recovery/.test(window.location.hash));
+  const endRecovery = useCallback(() => setRecovering(false), []);
 
   useEffect(() => {
     const sb = supabase();
@@ -41,7 +47,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setSession(data.session);
       setReady(true);
     });
-    const { data: sub } = sb.auth.onAuthStateChange((_e, s) => setSession(s));
+    const { data: sub } = sb.auth.onAuthStateChange((e, s) => {
+      if (e === "PASSWORD_RECOVERY") setRecovering(true);
+      setSession(s);
+    });
     return () => sub.subscription.unsubscribe();
   }, []);
 
@@ -121,8 +130,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const v = Number(lookups.settings[key]);
         return Number.isFinite(v) ? v : fallback;
       },
+      recovering,
+      endRecovery,
     };
-  }, [ready, session, profile, setMyProfile, lookups, reloadLookups]);
+  }, [ready, session, profile, setMyProfile, lookups, reloadLookups, recovering, endRecovery]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
