@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { vatSplit, buildZatcaQr, formatSar, parseAmount, parseZatcaQr, toDecimalString, vatFromInclusive, sum, t } from './index';
+import { hasNoInvoice, vatSplit, buildZatcaQr, formatSar, parseAmount, parseZatcaQr, toDecimalString, vatFromInclusive, sum, t } from './index';
 
 describe('money', () => {
   it('parses common inputs to halalas', () => {
@@ -64,5 +64,13 @@ describe('i18n', () => {
     // line rounding of a halala or two stays in the 15% part
     expect(vatSplit(9000, 1174)).toEqual([{ rate: 15, taxable: 7826, vat: 1174, total: 9000 }]);
     expect(vatSplit(155250, 20250)).toEqual([{ rate: 15, taxable: 135000, vat: 20250, total: 155250 }]);
+  });
+
+  it('treats spend with no invoice as outside VAT', () => {
+    expect(vatSplit(120000, 0, 5, false)).toEqual([{ rate: null, taxable: 0, vat: 0, total: 120000 }]);
+    expect(hasNoInvoice({ vat_amount: '0.00', vendor_vat_number: null, invoice_number: null })).toBe(true);
+    expect(hasNoInvoice({ vat_amount: '0.00', vendor_vat_number: '300000000000003', invoice_number: null })).toBe(false);
+    expect(hasNoInvoice({ vat_amount: '0', vendor_vat_number: '', invoice_number: 'INV-9' })).toBe(false);
+    expect(hasNoInvoice({ vat_amount: '15.00', vendor_vat_number: null, invoice_number: null })).toBe(false);
   });
 });

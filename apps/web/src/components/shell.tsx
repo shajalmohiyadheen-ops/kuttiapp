@@ -40,6 +40,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
     if (profile?.role === "custodian" && !isPhoneApp) router.replace("/app");
   }, [profile, isPhoneApp, router]);
 
+  usePhoneTableLabels();
+
   if (!ready) return null;
   // the install guide is opened from the invite QR code, before the person has signed in
   if (path.startsWith("/app/install")) return <>{children}</>;
@@ -281,4 +283,31 @@ export function RequireRole({ roles, children }: { roles: UserRole[]; children: 
   const { profile } = useApp();
   if (!profile || !roles.includes(profile.role)) return <p className="muted">You don&apos;t have access to this page.</p>;
   return <>{children}</>;
+}
+
+/**
+ * On phones, tables are shown as stacked rows (see globals.css). Each cell needs its column name
+ * to show beside the value, so copy the header text onto every cell as data-label.
+ */
+function usePhoneTableLabels() {
+  useEffect(() => {
+    const label = () => {
+      document.querySelectorAll<HTMLTableElement>(".table-wrap table").forEach((table) => {
+        const heads = Array.from(table.querySelectorAll("thead th")).map((th) => th.textContent?.trim() ?? "");
+        table.querySelectorAll("tbody tr").forEach((tr) => {
+          let col = 0;
+          Array.from(tr.children).forEach((cell) => {
+            const td = cell as HTMLTableCellElement;
+            const want = td.colSpan > 1 ? "" : heads[col] ?? "";
+            if (td.dataset.label !== want) td.dataset.label = want;
+            col += td.colSpan || 1;
+          });
+        });
+      });
+    };
+    label();
+    const obs = new MutationObserver(label);
+    obs.observe(document.body, { childList: true, subtree: true });
+    return () => obs.disconnect();
+  }, []);
 }

@@ -80,7 +80,25 @@ function Topups() {
       <p className="muted small">
         {t("posted")}: <Money direction="in" value={toDecimalString(sum(rows.filter((r) => r.status === "posted").map((r) => r.amount)))} />
       </p>
-      <div className="table-wrap">
+      <div className="row-cards">
+        {rows.map((r) => (
+          <button key={r.id} type="button" className={`row-card${r.status === "reversed" ? " struck" : ""}`} onClick={() => setOpen(r)}>
+            <div className="row-card-top">
+              <span>{r.transfer_date}{monthOf(r.transfer_date) !== r.period_month && <span className="small muted"> · for {monthLabel(r.period_month)}</span>}</span>
+              <strong><Money value={r.amount} direction="in" /></strong>
+            </div>
+            <div className="row-card-main">{name("wallets", r.wallet_id)}</div>
+            {(r.reference || r.status === "reversed") && (
+              <div className="row-card-bottom">
+                <span className="small muted">{r.reference}</span>
+                {r.status === "reversed" && <StatusBadge status="reversed" />}
+              </div>
+            )}
+          </button>
+        ))}
+        {rows.length === 0 && <p className="muted">{t("noData")}</p>}
+      </div>
+      <div className="table-wrap has-cards">
         <table>
           <thead>
             <tr>

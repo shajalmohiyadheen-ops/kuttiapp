@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { fromDb, parseAmount, toDecimalString, vatFromInclusive, invoicePath, formatSar, monthLabel, monthOf, type Expense, type PaymentMethod } from "@expresscash/shared";
+import { fromDb, hasNoInvoice, parseAmount, toDecimalString, vatFromInclusive, invoicePath, formatSar, monthLabel, monthOf, type Expense, type PaymentMethod } from "@expresscash/shared";
 import { useApp } from "@/lib/app-context";
 import { VatSplitLine } from "./vat-split";
 import { supabase, must, signedUrl } from "@/lib/supabase";
@@ -10,7 +10,28 @@ import { ErrorText, Field, Modal, Money, MonthSelect, PaidBy, StatusBadge, fmtDa
 export function ExpenseTable({ rows, onOpen }: { rows: Expense[]; onOpen: (e: Expense) => void }) {
   const { t, name } = useApp();
   return (
-    <div className="table-wrap">
+    <>
+    <div className="row-cards">
+      {rows.map((e) => (
+        <button key={e.id} type="button" className={`row-card${e.status === "reversed" ? " struck" : ""}`} onClick={() => onOpen(e)}>
+          <div className="row-card-top">
+            <span>{e.expense_date} · {name("profiles", e.submitted_by)}</span>
+            <strong><Money value={e.amount} direction="out" /></strong>
+          </div>
+          <div className="row-card-main">
+            {e.project_name || name("projects", e.project_id) || <span className="muted">{t("noProject")}</span>}
+            {e.category_id && <span className="muted"> · {name("categories", e.category_id)}</span>}
+          </div>
+          {(e.vendor || e.description) && <div className="small muted">{[e.vendor, e.description].filter(Boolean).join(" · ")}</div>}
+          <div className="row-card-bottom">
+            <span className="small muted"><PaidBy value={e.paid_by} /> {e.invoice_path ? "📎" : ""}</span>
+            {e.status === "reversed" ? <StatusBadge status="reversed" /> : e.checked_by ? <span className="badge checked">✓ {t("checked")}</span> : <span className="muted small">{t("unchecked")}</span>}
+          </div>
+        </button>
+      ))}
+      {rows.length === 0 && <p className="muted">{t("noData")}</p>}
+    </div>
+    <div className="table-wrap has-cards">
       <table>
         <thead>
           <tr>
@@ -51,6 +72,7 @@ export function ExpenseTable({ rows, onOpen }: { rows: Expense[]; onOpen: (e: Ex
         </tbody>
       </table>
     </div>
+    </>
   );
 }
 
@@ -112,7 +134,7 @@ export function ExpenseDetail({ expense, onClose, onChanged }: { expense: Expens
           <dt>{t("paidBy")}</dt>
           <dd><PaidBy value={expense.paid_by} /></dd>
           <dt>{t("vat")}</dt>
-          <dd><Money value={expense.vat_amount} /><VatSplitLine total={fromDb(expense.amount)} vat={fromDb(expense.vat_amount)} /></dd>
+          <dd><Money value={expense.vat_amount} /><VatSplitLine total={fromDb(expense.amount)} vat={fromDb(expense.vat_amount)} noInvoice={hasNoInvoice(expense)} /></dd>
           <dt>{t("date")}</dt>
           <dd>{expense.expense_date}</dd>
           <dt>{t("month")}</dt>
@@ -237,7 +259,6 @@ export function NewExpense({ onClose, onSaved }: { onClose: () => void; onSaved:
 
   const category = lookups.categories.find((c) => c.id === f.category_id);
   const amountH = parseAmount(f.amount);
-  const needsInvoice = (category?.receipt_required ?? false) && amountH !== null && amountH > threshold * 100;
   const needsRemarks = category ? !category.receipt_required : false;
 
   async function save() {
@@ -246,8 +267,7 @@ export function NewExpense({ onClose, onSaved }: { onClose: () => void; onSaved:
     const vatH = f.vat_amount ? parseAmount(f.vat_amount) : 0;
     if (vatH === null) return action.setError(`${t("vat")}: ${t("invalidAmount")}`);
     if (!f.wallet_id) return action.setError(`${t("wallet")}: ${t("required")}`);
-    if (!category && amountH > threshold * 100 && !file && !f.description.trim()) return action.setError(t("billOrRemarks", { amount: formatSar(threshold) }));
-    if (needsInvoice && !file) return action.setError(t("invoiceRequired", { amount: formatSar(threshold) }));
+    if (amountH > threshold * 100 && !file && !f.description.trim()) return action.setError(t("billOrRemarks", { amount: formatSar(threshold) }));
     if (needsRemarks && !f.description.trim()) return action.setError(t("remarksRequired"));
     const ok = await action.run(async () => {
       const sb = supabase();
@@ -317,7 +337,7 @@ export function NewExpense({ onClose, onSaved }: { onClose: () => void; onSaved:
             <input inputMode="decimal" value={f.vat_amount} onChange={set("vat_amount")} style={{ flex: 1 }} />
             <button type="button" disabled={amountH === null} onClick={() => amountH !== null && setF({ ...f, vat_amount: toDecimalString(vatFromInclusive(amountH)) })}>15%</button>
           </div>
-          <VatSplitLine total={amountH} vat={parseAmount(f.vat_amount || "0")} />
+          <VatSplitLine total={amountH} vat={parseAmount(f.vat_amount || "0")} noInvoice={hasNoInvoice(f)} />
         </Field>
         <Field label={t("vendor")}>
           <input value={f.vendor} onChange={set("vendor")} />
@@ -325,7 +345,7 @@ export function NewExpense({ onClose, onSaved }: { onClose: () => void; onSaved:
         <Field label={t("invoiceNumber")}>
           <input value={f.invoice_number} onChange={set("invoice_number")} />
         </Field>
-        <Field label={`${t("invoice")}${needsInvoice ? " *" : ""}`}>
+        <Field label={t("invoice")}>
           <input type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         </Field>
         <Field label={`${t("vendorVat")}`}>

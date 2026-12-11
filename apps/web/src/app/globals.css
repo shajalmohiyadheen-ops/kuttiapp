@@ -564,3 +564,51 @@ th { font-family: var(--font); }
 @keyframes bday-pop { from { transform: scale(0.6); opacity: 0; } }
 @keyframes bday-bounce { 50% { transform: translateY(-8px) rotate(-6deg); } }
 @media (prefers-reduced-motion: reduce) { .bday, .bday-card, .bday-cake { animation: none; } }
+
+/* Phones: lists show one card per row instead of a wide table, so nothing needs sideways scrolling */
+.row-cards { display: none; }
+@media (max-width: 700px) {
+  .table-wrap.has-cards { display: none; }
+  .row-cards { display: grid; gap: 8px; }
+  .row-card { display: grid; gap: 4px; width: 100%; text-align: left; padding: 10px 12px; font-weight: 400; box-shadow: none; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); color: inherit; font: inherit; }
+  .row-card-top, .row-card-bottom { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .row-card-main { font-weight: 600; overflow-wrap: anywhere; }
+  .row-card.struck { opacity: 0.6; }
+}
+
+/* Phones: no page should need sideways dragging. Tables become stacked rows, one block per row,
+   with the column name beside each value (labels are filled in by usePhoneTableLabels). */
+@media (max-width: 700px) {
+  html, body { overflow-x: hidden; }
+  .layout { grid-template-rows: auto 1fr; align-content: start; }
+  .main { padding: 12px; }
+  .tile.kpi { padding: 14px; }
+  .tile.kpi .value { white-space: normal; overflow-wrap: anywhere; font-size: 20px; }
+  h1 { font-size: 24px; overflow-wrap: anywhere; }
+  .toolbar > .field, .toolbar > label { flex: 1 1 140px; min-width: 0; }
+  .toolbar input, .toolbar select { width: 100%; }
+  .toolbar .grow { display: none; }
+  .table-wrap { overflow-x: visible; border: 0; box-shadow: none; background: transparent; }
+  .table-wrap table, .table-wrap tbody, .table-wrap tfoot, .table-wrap tr, .table-wrap td { display: block; width: 100%; background: transparent; }
+  .table-wrap thead { display: none; }
+  .table-wrap tr { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 12px; margin-bottom: 8px; }
+  .table-wrap td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 5px 0; border-bottom: 1px dashed var(--border); text-align: end; overflow-wrap: anywhere; white-space: normal; }
+  .table-wrap td:last-child { border-bottom: 0; }
+  .table-wrap td::before { content: attr(data-label); color: var(--muted); font-size: 13px; font-weight: 600; text-align: start; flex: 0 0 auto; max-width: 45%; }
+  .table-wrap td[data-label=""]::before, .table-wrap td:not([data-label])::before { content: none; }
+  .table-wrap td[data-label=""], .table-wrap td:not([data-label]) { justify-content: flex-start; text-align: start; }
+  .table-wrap td > * { min-width: 0; }
+  .modal-backdrop { padding: 12px 8px; }
+  .modal { padding: 14px; }
+  .actions { flex-wrap: wrap; }
+  .kv { overflow-wrap: anywhere; grid-template-columns: 110px minmax(0, 1fr); }
+  .tile .value { white-space: normal; overflow-wrap: anywhere; }
+  .invite { grid-template-columns: minmax(0, 1fr); }
+  .form { grid-template-columns: minmax(0, 1fr); }
+  label.field > input, label.field > select, label.field > textarea, .kv input { width: 100%; min-width: 0; }
+  .kv dd { min-width: 0; }
+  .kv .row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .modal-backdrop { z-index: 30; }
+  .invite > *, .invite > * > * { min-width: 0; max-width: 100%; }
+  .message, .invite strong { overflow-wrap: anywhere; word-break: break-word; }
+}

@@ -79,7 +79,7 @@ function CashMoveForm() {
         <header><Wordmark /></header>
         <div className="card" style={{ textAlign: "center", display: "grid", gap: 8 }}>
           <div style={{ fontSize: 48 }}>✓</div>
-          <strong>{kind === "withdrawal" ? "Withdrawal saved" : "Return saved"}</strong>
+          <strong>{kind === "withdrawal" ? "Refill saved: added to your cash" : "Return saved"}</strong>
           <div className="muted">{formatSar(halalas ?? 0, { halalas: true })}</div>
         </div>
         <button className="bigbtn" onClick={() => router.push("/app")}>Done</button>

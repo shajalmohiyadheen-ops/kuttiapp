@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { fromDb, type Expense } from "@expresscash/shared";
+import { fromDb, hasNoInvoice, type Expense } from "@expresscash/shared";
 import { VatSplitLine } from "@/components/vat-split";
 import { useApp } from "@/lib/app-context";
 import { supabase, must } from "@/lib/supabase";
@@ -106,7 +106,7 @@ function Review() {
                 <div><span className="muted small">{t("project")}:</span> {e.project_name || name("projects", e.project_id) || "—"}</div>
                 <div><span className="muted small">{t("category")}:</span> {e.category_id ? name("categories", e.category_id) : "—"}</div>
                 {e.vendor && <div><span className="muted small">{t("vendor")}:</span> {e.vendor}</div>}
-                <VatSplitLine total={fromDb(e.amount)} vat={fromDb(e.vat_amount)} />
+                <VatSplitLine total={fromDb(e.amount)} vat={fromDb(e.vat_amount)} noInvoice={hasNoInvoice(e)} />
                 <div><span className="muted small">{t("remarks")}:</span> {e.description || "—"}</div>
                 {tab === "todo" ? (
                   <label className="small">
