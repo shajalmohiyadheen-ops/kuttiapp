@@ -8,7 +8,7 @@ import { supabase, must, signedUrl } from "@/lib/supabase";
 import { ErrorText, Field, Modal, Money, MonthSelect, PaidBy, StatusBadge, fmtDateTime, today, useAction, useLoad } from "./ui";
 
 export function ExpenseTable({ rows, onOpen }: { rows: Expense[]; onOpen: (e: Expense) => void }) {
-  const { t, name } = useApp();
+  const { t, name, project } = useApp();
   return (
     <>
     <div className="row-cards">
@@ -19,7 +19,7 @@ export function ExpenseTable({ rows, onOpen }: { rows: Expense[]; onOpen: (e: Ex
             <strong><Money value={e.amount} direction="out" /></strong>
           </div>
           <div className="row-card-main">
-            {e.project_name || name("projects", e.project_id) || <span className="muted">{t("noProject")}</span>}
+            {project(e) || <span className="muted">{t("noProject")}</span>}
             {e.category_id && <span className="muted"> · {name("categories", e.category_id)}</span>}
           </div>
           {(e.vendor || e.description) && <div className="small muted">{[e.vendor, e.description].filter(Boolean).join(" · ")}</div>}
@@ -54,7 +54,7 @@ export function ExpenseTable({ rows, onOpen }: { rows: Expense[]; onOpen: (e: Ex
                 {monthOf(e.expense_date) !== e.period_month && <div className="small muted">for {monthLabel(e.period_month)}</div>}
               </td>
               <td>{name("profiles", e.submitted_by)}</td>
-              <td>{e.project_name || name("projects", e.project_id)}</td>
+              <td>{project(e) || "—"}</td>
               <td>{name("categories", e.category_id)}</td>
               <td><PaidBy value={e.paid_by} /></td>
               <td>
@@ -93,7 +93,7 @@ export function invoiceFileName(e: Pick<Expense, "expense_date" | "external_id" 
 }
 
 export function ExpenseDetail({ expense, onClose, onChanged }: { expense: Expense; onClose: () => void; onChanged: () => void }) {
-  const { t, name, profile } = useApp();
+  const { t, name, profile, project } = useApp();
   const [note, setNote] = useState(expense.check_note ?? "");
   const [month, setMonth] = useState(expense.period_month);
   const action = useAction();
@@ -142,7 +142,7 @@ export function ExpenseDetail({ expense, onClose, onChanged }: { expense: Expens
           <dt>{t("custodian")}</dt>
           <dd>{name("profiles", expense.submitted_by)}</dd>
           <dt>{t("project")}</dt>
-          <dd>{expense.project_name || name("projects", expense.project_id)}</dd>
+          <dd>{project(expense) || "—"}</dd>
           <dt>{t("category")}</dt>
           <dd>{name("categories", expense.category_id)}</dd>
           <dt>{t("vendor")}</dt>

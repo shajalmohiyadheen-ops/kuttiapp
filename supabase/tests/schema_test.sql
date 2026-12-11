@@ -398,6 +398,17 @@ insert into expenses (id, wallet_id, category_id, paid_by, amount, vat_amount) v
   ('50000000-0000-0000-0000-0000000000b3', '10000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000003', 'cash', 200, 0);
 select pg_temp.eq((select count(*) from expenses where id in ('50000000-0000-0000-0000-0000000000b2', '50000000-0000-0000-0000-0000000000b3')), 2::bigint, 'no bill and no remarks still saves, any category');
 
+-- ---------------------------------------------------------------- accounts manage projects
+select pg_temp.as_user((select acc from ids));
+insert into projects (id, name, code) values ('20000000-0000-0000-0000-0000000000a9', 'Accounts project', 'P-900');
+update projects set name = 'Accounts project renamed' where id = '20000000-0000-0000-0000-0000000000a9';
+select pg_temp.eq((select name from projects where id = '20000000-0000-0000-0000-0000000000a9'), 'Accounts project renamed', 'accounts can add and rename a project');
+insert into projects (name, code) values ('Accounts project renamed', 'P-901');
+select pg_temp.eq((select count(*) from projects where name = 'Accounts project renamed'), 2::bigint, 'one project can have several work orders');
+select pg_temp.expect_error($$insert into projects (name, code) values ('Another', 'P-901')$$, 'duplicate key');
+select pg_temp.as_user((select c1 from ids));
+select pg_temp.expect_error($$insert into projects (name) values ('Staff project')$$, 'row-level security');
+
 reset role;
 \o
 \echo 'ALL DATABASE TESTS PASSED'

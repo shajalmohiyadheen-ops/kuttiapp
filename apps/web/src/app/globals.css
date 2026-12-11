@@ -612,3 +612,14 @@ th { font-family: var(--font); }
   .invite > *, .invite > * > * { min-width: 0; max-width: 100%; }
   .message, .invite strong { overflow-wrap: anywhere; word-break: break-word; }
 }
+
+/* Staff phone: the project list to scroll through (uploaded from Excel) */
+.phone .project-list { display: grid; gap: 8px; max-height: 45vh; overflow-y: auto; padding: 2px; }
+.phone .project-list .choice { text-align: left; }
+/* long project or category names wrap instead of pushing the confirm card off the screen */
+.phone .card, .phone .card > *, .phone .twin > * { min-width: 0; }
+.phone .twin { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.phone .twin.dates { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+.phone .item > span + span { white-space: normal; text-align: end; overflow-wrap: anywhere; }
+.phone .item > .sub { flex: 0 0 auto; }
+.phone .twin.dates input, .phone .twin.dates select { width: 100%; }

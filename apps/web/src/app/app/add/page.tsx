@@ -57,6 +57,8 @@ export default function AddExpense() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const category = categories.find((c) => c.id === categoryId);
+  const workOrder = projectId ? projects.find((p) => p.id === projectId)?.code : null;
+  const projectLabel = projectName.trim() + (workOrder ? ` · ${/^wo/i.test(workOrder) ? "" : "WO "}${workOrder}` : "");
   const amountH = parseAmount(amount);
   const withVat = !noBill && (vatTicked ?? !!photo);
   const vatH = noBill ? 0 : qr ? parseAmount(qr.vat) : withVat && amountH ? vatFromInclusive(amountH) : 0;
@@ -220,7 +222,7 @@ export default function AddExpense() {
                 </label>
               </>
             )}
-            <Tap label={t("project")} value={projectName.trim() || "—"} onClick={() => setStep("project")} />
+            <Tap label={t("project")} value={projectLabel || "—"} onClick={() => setStep("project")} />
             <Tap label={t("category")} value={category?.name ?? "—"} onClick={() => setStep("category")} />
             <Tap label={t("paidBy")} value={paidBy === "card" ? `💳 ${t("card")}` : paidBy === "cash" ? `💵 ${t("cash")}` : "—"} onClick={() => setStep("paid")} />
             <label className="field">
@@ -300,18 +302,26 @@ function ProjectStep({ projects, recent, value, onDone }: { projects: Project[];
     setText(m ? m.project.name : voice.transcript);
   }, [voice.done, voice.transcript, voice.alternatives, projects]);
 
-  const picks = [...new Set([...recent, ...projects.map((p) => p.name)])].slice(0, 8);
+  const q = text.trim().toLowerCase();
+  // With a project list (uploaded from Excel), staff scroll or search it; recent picks come first.
+  const listed = projects.length
+    ? [...projects]
+        .sort((a, b) => rank(recent, a.name) - rank(recent, b.name) || a.name.localeCompare(b.name))
+        .filter((p) => !q || p.name.toLowerCase().includes(q) || (p.code ?? "").toLowerCase().includes(q))
+    : [];
+  const picks = projects.length ? [] : recent.slice(0, 8);
   const done = () => {
     const name = text.trim().replace(/\s+/g, " ");
-    const match = projects.find((p) => p.name.toLowerCase() === name.toLowerCase());
-    onDone(name, match?.id ?? null);
+    // typed: link to the list only when exactly one entry has that name (a project can have many work orders)
+    const matches = projects.filter((p) => p.name.toLowerCase() === name.toLowerCase());
+    onDone(name, matches.length === 1 ? matches[0].id : null);
   };
 
   return (
     <>
       <h1>{t("whichProject")}</h1>
       <p className="muted small">{t("projectHint")}</p>
-      <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t("projectPlaceholder")} autoFocus={!hasVoice} enterKeyHint="next" onKeyDown={(e) => e.key === "Enter" && done()} />
+      <input value={text} onChange={(e) => setText(e.target.value)} placeholder={projects.length ? "Search project or work order" : t("projectPlaceholder")} autoFocus={!hasVoice} enterKeyHint="next" onKeyDown={(e) => e.key === "Enter" && done()} />
       {hasVoice && (
         <>
           <button className={`mic${voice.listening ? " on" : ""}`} aria-label={t("holdToTalk")} onPointerDown={voice.start} onPointerUp={voice.stop} onPointerLeave={() => voice.listening && voice.stop()} onContextMenu={(e) => e.preventDefault()}>
@@ -324,8 +334,20 @@ function ProjectStep({ projects, recent, value, onDone }: { projects: Project[];
       {picks.length > 0 && (
         <div className="choices">
           {picks.map((n) => (
-            <button key={n} className={`choice${n.toLowerCase() === text.trim().toLowerCase() ? " on" : ""}`} onClick={() => setText(n)}>{n}</button>
+            <button key={n} className={`choice${n.toLowerCase() === q ? " on" : ""}`} onClick={() => setText(n)}>{n}</button>
           ))}
+        </div>
+      )}
+      {projects.length > 0 && (
+        <div className="project-list">
+          <button className={`choice${!q ? " on" : ""}`} onClick={() => onDone("", null)}>{t("noProject")}</button>
+          {listed.map((p) => (
+            <button key={p.id} className={`choice${p.name.toLowerCase() === q ? " on" : ""}`} onClick={() => onDone(p.name, p.id)}>
+              {p.name}
+              {p.code && <div className="small muted">Work order {p.code}</div>}
+            </button>
+          ))}
+          {listed.length === 0 && <div className="muted small">Not in the list. Tap Next to save it as typed.</div>}
         </div>
       )}
       <button className="bigbtn" onClick={done}>{text.trim() ? `${t("next")} →` : `${t("skip")} →`}</button>
