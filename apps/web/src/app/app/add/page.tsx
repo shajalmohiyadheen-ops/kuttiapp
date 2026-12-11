@@ -25,13 +25,12 @@ import { VatSplitLine } from "@/components/vat-split";
 type Step = "photo" | "project" | "amount" | "category" | "paid" | "confirm" | "done";
 
 export default function AddExpense() {
-  const { t, lookups, profile, setting } = useApp();
+  const { t, lookups, profile } = useApp();
   const router = useRouter();
   const wallet = lookups.wallets.find((w) => w.active && w.custodian_id === profile?.id);
   const projects = lookups.projects.filter((p) => p.active);
   const categories = lookups.categories.filter((c) => c.active);
   const recent = useMemo(() => recentChoices(), []);
-  const threshold = setting("invoice_required_above", 100);
 
   const [step, setStep] = useState<Step>("photo");
   const [photo, setPhoto] = useState<Blob | null>(null);
@@ -61,7 +60,6 @@ export default function AddExpense() {
   const amountH = parseAmount(amount);
   const withVat = !noBill && (vatTicked ?? !!photo);
   const vatH = noBill ? 0 : qr ? parseAmount(qr.vat) : withVat && amountH ? vatFromInclusive(amountH) : 0;
-  const remarksNeeded = (category && !category.receipt_required) || (!photo && (amountH ?? 0) > threshold * 100);
 
   useEffect(() => () => void (photoUrl && URL.revokeObjectURL(photoUrl)), [photoUrl]);
 
@@ -97,9 +95,7 @@ export default function AddExpense() {
     setError(null);
     if (!paidBy) return setError(t("cardOrCash"));
     if (amountH === null || amountH <= 0) return setError(t("invalidAmount"));
-    // Project and category are optional: an empty list never blocks an expense.
-    // Without a bill, a few words of remarks stand in for the photo above the limit; never ask for the bill again.
-    if (remarksNeeded && !remarks.trim()) return setError(t("remarksRequired"));
+    // Bill photo, category, project and remarks are all optional: nothing blocks saving.
     const d: Draft = {
       client_id: crypto.randomUUID(),
       saved_at: new Date().toISOString(),
@@ -228,7 +224,7 @@ export default function AddExpense() {
             <Tap label={t("category")} value={category?.name ?? "—"} onClick={() => setStep("category")} />
             <Tap label={t("paidBy")} value={paidBy === "card" ? `💳 ${t("card")}` : paidBy === "cash" ? `💵 ${t("cash")}` : "—"} onClick={() => setStep("paid")} />
             <label className="field">
-              {remarksNeeded ? `${t("remarks")} *` : t("remarksOptional")}
+              {t("remarksOptional")}
               <textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder={t("remarksHint")} rows={2} />
             </label>
             <div className="twin dates">

@@ -84,12 +84,6 @@ select pg_temp.expect_error($$insert into expenses (wallet_id, project_id, categ
 -- card or cash is required
 select pg_temp.expect_error($$insert into expenses (wallet_id, project_id, category_id, amount) values
   ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', 50)$$, 'paid_by');
--- above threshold without a bill and without remarks: blocked (remarks are enough, any category)
-select pg_temp.expect_error($$insert into expenses (wallet_id, project_id, category_id, paid_by, amount) values
-  ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', 'card', 150)$$, 'bill photo or write remarks');
--- no-bill category: remarks required instead
-select pg_temp.expect_error($$insert into expenses (wallet_id, project_id, category_id, paid_by, amount) values
-  ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000003', 'cash', 200)$$, 'remarks are required');
 -- cannot insert as already checked
 select pg_temp.expect_error($$insert into expenses (wallet_id, project_id, category_id, paid_by, amount, checked_by, checked_at) values
   ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', 'card', 50, '00000000-0000-0000-0000-0000000000c1', now())$$, 'unchecked');
@@ -136,8 +130,6 @@ begin
 exception when others then
   if sqlerrm <> 'free-text-ok' then raise; end if;
 end $$;
-select pg_temp.expect_error($$insert into expenses (wallet_id, paid_by, amount) values
-  ('10000000-0000-0000-0000-000000000001', 'card', 150)$$, 'bill photo or write remarks');
 select pg_temp.eq((select spent_cash from wallet_balances), 480.00::numeric(14,2), 'cash spend split out');
 select pg_temp.eq((select period_month from expenses where id = '50000000-0000-0000-0000-000000000002'), (select this_month from ids), 'period month defaults from the expense date');
 
@@ -401,6 +393,10 @@ select pg_temp.as_user((select c1 from ids));
 select finish_password_reset();
 select pg_temp.as_user((select admin from ids));
 select pg_temp.eq((select count(*) from password_reset_requests where done_at is null), 0::bigint, 'person closes own request after new password');
+insert into expenses (id, wallet_id, category_id, paid_by, amount, vat_amount) values
+  ('50000000-0000-0000-0000-0000000000b2', '10000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', 'card', 150, 0),
+  ('50000000-0000-0000-0000-0000000000b3', '10000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000003', 'cash', 200, 0);
+select pg_temp.eq((select count(*) from expenses where id in ('50000000-0000-0000-0000-0000000000b2', '50000000-0000-0000-0000-0000000000b3')), 2::bigint, 'no bill and no remarks still saves, any category');
 
 reset role;
 \o

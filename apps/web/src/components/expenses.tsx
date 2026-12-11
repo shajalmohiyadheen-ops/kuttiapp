@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { fromDb, hasNoInvoice, parseAmount, toDecimalString, vatFromInclusive, invoicePath, formatSar, monthLabel, monthOf, type Expense, type PaymentMethod } from "@expresscash/shared";
+import { fromDb, hasNoInvoice, parseAmount, toDecimalString, vatFromInclusive, invoicePath, monthLabel, monthOf, type Expense, type PaymentMethod } from "@expresscash/shared";
 import { useApp } from "@/lib/app-context";
 import { VatSplitLine } from "./vat-split";
 import { supabase, must, signedUrl } from "@/lib/supabase";
@@ -236,8 +236,7 @@ export function ExpenseDetail({ expense, onClose, onChanged }: { expense: Expens
 
 /** Web form for recording an expense (e.g. finance entering one for a staff member). */
 export function NewExpense({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const { t, lookups, profile, setting } = useApp();
-  const threshold = setting("invoice_required_above", 100);
+  const { t, lookups, profile } = useApp();
   const wallets = lookups.wallets.filter((w) => w.active && (profile?.role === "admin" || w.custodian_id === profile?.id));
   const [f, setF] = useState({
     wallet_id: wallets[0]?.id ?? "",
@@ -257,9 +256,7 @@ export function NewExpense({ onClose, onSaved }: { onClose: () => void; onSaved:
   const action = useAction();
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
 
-  const category = lookups.categories.find((c) => c.id === f.category_id);
   const amountH = parseAmount(f.amount);
-  const needsRemarks = category ? !category.receipt_required : false;
 
   async function save() {
     if (!profile) return;
@@ -267,8 +264,6 @@ export function NewExpense({ onClose, onSaved }: { onClose: () => void; onSaved:
     const vatH = f.vat_amount ? parseAmount(f.vat_amount) : 0;
     if (vatH === null) return action.setError(`${t("vat")}: ${t("invalidAmount")}`);
     if (!f.wallet_id) return action.setError(`${t("wallet")}: ${t("required")}`);
-    if (amountH > threshold * 100 && !file && !f.description.trim()) return action.setError(t("billOrRemarks", { amount: formatSar(threshold) }));
-    if (needsRemarks && !f.description.trim()) return action.setError(t("remarksRequired"));
     const ok = await action.run(async () => {
       const sb = supabase();
       let path: string | null = null;
@@ -351,7 +346,7 @@ export function NewExpense({ onClose, onSaved }: { onClose: () => void; onSaved:
         <Field label={`${t("vendorVat")}`}>
           <input value={f.vendor_vat_number} onChange={set("vendor_vat_number")} maxLength={15} />
         </Field>
-        <Field label={`${t("remarks")}${needsRemarks ? " *" : ""}`} full>
+        <Field label={t("remarksOptional")} full>
           <textarea value={f.description} onChange={set("description")} placeholder={t("remarksHint")} />
         </Field>
       </div>
