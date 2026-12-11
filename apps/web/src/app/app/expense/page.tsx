@@ -19,7 +19,7 @@ export default function ExpensePage() {
 
 /** One expense on the phone: the details and bill, and a correction form until accounts tick it as checked. */
 function ExpenseView() {
-  const { t, name, profile, lookups } = useApp();
+  const { t, name, profile, lookups, project } = useApp();
   const router = useRouter();
   const id = useSearchParams().get("id");
   const [e, setE] = useState<Expense | null>(null);
@@ -54,7 +54,7 @@ function ExpenseView() {
         <>
           <div className="card" style={{ display: "grid", gap: 6 }}>
             <div className="row">
-              <strong>{e.paid_by === "card" ? "💳" : "💵"} {e.project_name || name("projects", e.project_id)}</strong>
+              <strong>{e.paid_by === "card" ? "💳" : "💵"} {project(e) || "—"}</strong>
               <Money value={e.amount} direction="out" />
             </div>
             <div className="muted small">{e.expense_date} · {name("categories", e.category_id)}{e.vendor ? ` · ${e.vendor}` : ""}</div>

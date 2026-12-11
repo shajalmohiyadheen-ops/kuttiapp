@@ -77,8 +77,9 @@ describe('i18n', () => {
 
 describe('project list from Excel', () => {
   it('uses a header row to find code and name', () => {
-    expect(parseProjectRows([['Project list'], ['Name', 'Code'], ['ABB  Dammam', 'P-101'], ['', ''], ['abb dammam', 'P-999'], ['Riyadh fit-out', null]])).toEqual([
-      { code: 'P-101', name: 'ABB Dammam' },
+    expect(parseProjectRows([['Project list'], ['Project name', 'Work order'], ['ABB  Dammam', 'WO-101'], ['', ''], ['abb dammam', 'WO-102'], ['Other', 'wo-101'], ['Riyadh fit-out', null], ['riyadh fit-out', null]])).toEqual([
+      { code: 'WO-101', name: 'ABB Dammam' },
+      { code: 'WO-102', name: 'abb dammam' },
       { code: null, name: 'Riyadh fit-out' },
     ]);
   });
