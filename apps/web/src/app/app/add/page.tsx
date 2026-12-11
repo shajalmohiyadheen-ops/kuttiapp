@@ -300,7 +300,14 @@ function ProjectStep({ projects, recent, value, onDone }: { projects: Project[];
     setText(m ? m.project.name : voice.transcript);
   }, [voice.done, voice.transcript, voice.alternatives, projects]);
 
-  const picks = [...new Set([...recent, ...projects.map((p) => p.name)])].slice(0, 8);
+  const q = text.trim().toLowerCase();
+  // With a project list (uploaded from Excel), staff scroll or search it; recent picks come first.
+  const listed = projects.length
+    ? [...projects]
+        .sort((a, b) => rank(recent, a.name) - rank(recent, b.name) || a.name.localeCompare(b.name))
+        .filter((p) => !q || p.name.toLowerCase().includes(q) || (p.code ?? "").toLowerCase().includes(q))
+    : [];
+  const picks = projects.length ? [] : recent.slice(0, 8);
   const done = () => {
     const name = text.trim().replace(/\s+/g, " ");
     const match = projects.find((p) => p.name.toLowerCase() === name.toLowerCase());
@@ -311,7 +318,7 @@ function ProjectStep({ projects, recent, value, onDone }: { projects: Project[];
     <>
       <h1>{t("whichProject")}</h1>
       <p className="muted small">{t("projectHint")}</p>
-      <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t("projectPlaceholder")} autoFocus={!hasVoice} enterKeyHint="next" onKeyDown={(e) => e.key === "Enter" && done()} />
+      <input value={text} onChange={(e) => setText(e.target.value)} placeholder={projects.length ? "Search or type the project" : t("projectPlaceholder")} autoFocus={!hasVoice} enterKeyHint="next" onKeyDown={(e) => e.key === "Enter" && done()} />
       {hasVoice && (
         <>
           <button className={`mic${voice.listening ? " on" : ""}`} aria-label={t("holdToTalk")} onPointerDown={voice.start} onPointerUp={voice.stop} onPointerLeave={() => voice.listening && voice.stop()} onContextMenu={(e) => e.preventDefault()}>
@@ -324,8 +331,20 @@ function ProjectStep({ projects, recent, value, onDone }: { projects: Project[];
       {picks.length > 0 && (
         <div className="choices">
           {picks.map((n) => (
-            <button key={n} className={`choice${n.toLowerCase() === text.trim().toLowerCase() ? " on" : ""}`} onClick={() => setText(n)}>{n}</button>
+            <button key={n} className={`choice${n.toLowerCase() === q ? " on" : ""}`} onClick={() => setText(n)}>{n}</button>
           ))}
+        </div>
+      )}
+      {projects.length > 0 && (
+        <div className="project-list">
+          <button className={`choice${!q ? " on" : ""}`} onClick={() => onDone("", null)}>{t("noProject")}</button>
+          {listed.map((p) => (
+            <button key={p.id} className={`choice${p.name.toLowerCase() === q ? " on" : ""}`} onClick={() => onDone(p.name, p.id)}>
+              {p.code && <span className="small muted">{p.code} · </span>}
+              {p.name}
+            </button>
+          ))}
+          {listed.length === 0 && <div className="muted small">Not in the list. Tap Next to save it as typed.</div>}
         </div>
       )}
       <button className="bigbtn" onClick={done}>{text.trim() ? `${t("next")} →` : `${t("skip")} →`}</button>

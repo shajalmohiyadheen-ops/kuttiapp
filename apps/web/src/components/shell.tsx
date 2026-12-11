@@ -20,7 +20,7 @@ const NAV: Array<{ href: string; key: MessageKey; roles: UserRole[] }> = [
   { href: "/close", key: "closeMonth", roles: ["admin", "accounts"] },
   { href: "/reconciliation", key: "reconciliation", roles: ["admin"] },
   { href: "/wallets", key: "wallets", roles: ["admin"] },
-  { href: "/projects", key: "projects", roles: ["admin"] },
+  { href: "/projects", key: "projects", roles: ["admin", "accounts"] },
   { href: "/categories", key: "categories", roles: ["admin", "accounts"] },
   { href: "/users", key: "users", roles: ["admin"] },
   { href: "/invite", key: "invite", roles: ["admin"] },

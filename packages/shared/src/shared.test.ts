@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasNoInvoice, vatSplit, buildZatcaQr, formatSar, parseAmount, parseZatcaQr, toDecimalString, vatFromInclusive, sum, t } from './index';
+import { parseProjectRows, hasNoInvoice, vatSplit, buildZatcaQr, formatSar, parseAmount, parseZatcaQr, toDecimalString, vatFromInclusive, sum, t } from './index';
 
 describe('money', () => {
   it('parses common inputs to halalas', () => {
@@ -72,5 +72,21 @@ describe('i18n', () => {
     expect(hasNoInvoice({ vat_amount: '0.00', vendor_vat_number: '300000000000003', invoice_number: null })).toBe(false);
     expect(hasNoInvoice({ vat_amount: '0', vendor_vat_number: '', invoice_number: 'INV-9' })).toBe(false);
     expect(hasNoInvoice({ vat_amount: '15.00', vendor_vat_number: null, invoice_number: null })).toBe(false);
+  });
+});
+
+describe('project list from Excel', () => {
+  it('uses a header row to find code and name', () => {
+    expect(parseProjectRows([['Project list'], ['Name', 'Code'], ['ABB  Dammam', 'P-101'], ['', ''], ['abb dammam', 'P-999'], ['Riyadh fit-out', null]])).toEqual([
+      { code: 'P-101', name: 'ABB Dammam' },
+      { code: null, name: 'Riyadh fit-out' },
+    ]);
+  });
+  it('without a header, column A is the code and B the name; a lone value is a name', () => {
+    expect(parseProjectRows([['P-1', 'Jubail plant'], [101, 'Yanbu'], ['Only a name']])).toEqual([
+      { code: 'P-1', name: 'Jubail plant' },
+      { code: '101', name: 'Yanbu' },
+      { code: null, name: 'Only a name' },
+    ]);
   });
 });
