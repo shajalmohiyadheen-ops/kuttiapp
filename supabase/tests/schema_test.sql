@@ -84,9 +84,9 @@ select pg_temp.expect_error($$insert into expenses (wallet_id, project_id, categ
 -- card or cash is required
 select pg_temp.expect_error($$insert into expenses (wallet_id, project_id, category_id, amount) values
   ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', 50)$$, 'paid_by');
--- above threshold without a bill: blocked
+-- above threshold without a bill and without remarks: blocked (remarks are enough, any category)
 select pg_temp.expect_error($$insert into expenses (wallet_id, project_id, category_id, paid_by, amount) values
-  ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', 'card', 150)$$, 'bill photo is required');
+  ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', 'card', 150)$$, 'bill photo or write remarks');
 -- no-bill category: remarks required instead
 select pg_temp.expect_error($$insert into expenses (wallet_id, project_id, category_id, paid_by, amount) values
   ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000003', 'cash', 200)$$, 'remarks are required');
@@ -375,7 +375,12 @@ select pg_temp.eq((select birth_day from profiles where id = '00000000-0000-0000
 select pg_temp.expect_error($$update profiles set birth_day = 31, birth_month = 4 where id = '00000000-0000-0000-0000-0000000000c1'$$, 'profiles_birthday_valid');
 select pg_temp.expect_error($$update profiles set birth_day = 5, birth_month = null where id = '00000000-0000-0000-0000-0000000000c1'$$, 'profiles_birthday_valid');
 
+-- ---------------------------------------------------------------- without bill
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
+insert into expenses (id, wallet_id, category_id, paid_by, amount, vat_amount, description) values
+  ('50000000-0000-0000-0000-0000000000b1', '10000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', 'cash', 150, 0, 'Tea and water for site, no bill');
+select pg_temp.eq((select count(*) from expenses where id = '50000000-0000-0000-0000-0000000000b1'), 1::bigint, 'bill category saves without a photo when remarks are written');
+
 reset role;
 \o
 \echo 'ALL DATABASE TESTS PASSED'
-

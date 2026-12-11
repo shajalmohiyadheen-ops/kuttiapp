@@ -259,7 +259,6 @@ export function NewExpense({ onClose, onSaved }: { onClose: () => void; onSaved:
 
   const category = lookups.categories.find((c) => c.id === f.category_id);
   const amountH = parseAmount(f.amount);
-  const needsInvoice = (category?.receipt_required ?? false) && amountH !== null && amountH > threshold * 100;
   const needsRemarks = category ? !category.receipt_required : false;
 
   async function save() {
@@ -268,8 +267,7 @@ export function NewExpense({ onClose, onSaved }: { onClose: () => void; onSaved:
     const vatH = f.vat_amount ? parseAmount(f.vat_amount) : 0;
     if (vatH === null) return action.setError(`${t("vat")}: ${t("invalidAmount")}`);
     if (!f.wallet_id) return action.setError(`${t("wallet")}: ${t("required")}`);
-    if (!category && amountH > threshold * 100 && !file && !f.description.trim()) return action.setError(t("billOrRemarks", { amount: formatSar(threshold) }));
-    if (needsInvoice && !file) return action.setError(t("invoiceRequired", { amount: formatSar(threshold) }));
+    if (amountH > threshold * 100 && !file && !f.description.trim()) return action.setError(t("billOrRemarks", { amount: formatSar(threshold) }));
     if (needsRemarks && !f.description.trim()) return action.setError(t("remarksRequired"));
     const ok = await action.run(async () => {
       const sb = supabase();
@@ -347,7 +345,7 @@ export function NewExpense({ onClose, onSaved }: { onClose: () => void; onSaved:
         <Field label={t("invoiceNumber")}>
           <input value={f.invoice_number} onChange={set("invoice_number")} />
         </Field>
-        <Field label={`${t("invoice")}${needsInvoice ? " *" : ""}`}>
+        <Field label={t("invoice")}>
           <input type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         </Field>
         <Field label={`${t("vendorVat")}`}>
