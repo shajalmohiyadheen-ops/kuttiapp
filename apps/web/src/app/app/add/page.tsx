@@ -35,6 +35,8 @@ export default function AddExpense() {
 
   const [step, setStep] = useState<Step>("photo");
   const [photo, setPhoto] = useState<Blob | null>(null);
+  // "Without bill": no photo, no VAT, never asked for a bill again
+  const [noBill, setNoBill] = useState(false);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [qr, setQr] = useState<ZatcaInvoice | null>(null);
   const [reading, setReading] = useState(false);
@@ -57,8 +59,9 @@ export default function AddExpense() {
 
   const category = categories.find((c) => c.id === categoryId);
   const amountH = parseAmount(amount);
-  const withVat = vatTicked ?? !!photo;
-  const vatH = qr ? parseAmount(qr.vat) : withVat && amountH ? vatFromInclusive(amountH) : 0;
+  const withVat = !noBill && (vatTicked ?? !!photo);
+  const vatH = noBill ? 0 : qr ? parseAmount(qr.vat) : withVat && amountH ? vatFromInclusive(amountH) : 0;
+  const remarksNeeded = (category && !category.receipt_required) || (!photo && (amountH ?? 0) > threshold * 100);
 
   useEffect(() => () => void (photoUrl && URL.revokeObjectURL(photoUrl)), [photoUrl]);
 
@@ -72,6 +75,7 @@ export default function AddExpense() {
       setPhoto(small);
       setPhotoUrl(URL.createObjectURL(small));
       setQr(inv);
+      setNoBill(false);
       if (inv) {
         setAmount(inv.total);
         setVendor(inv.sellerName);
@@ -94,9 +98,8 @@ export default function AddExpense() {
     if (!paidBy) return setError(t("cardOrCash"));
     if (amountH === null || amountH <= 0) return setError(t("invalidAmount"));
     // Project and category are optional: an empty list never blocks an expense.
-    if (!category && amountH > threshold * 100 && !photo && !remarks.trim()) return setError(t("billOrRemarks", { amount: formatSar(threshold) }));
-    if (category?.receipt_required && amountH > threshold * 100 && !photo) return setError(t("invoiceRequired", { amount: formatSar(threshold) }));
-    if (category && !category.receipt_required && !remarks.trim()) return setError(t("remarksRequired"));
+    // Without a bill, a few words of remarks stand in for the photo above the limit; never ask for the bill again.
+    if (remarksNeeded && !remarks.trim()) return setError(t("remarksRequired"));
     const d: Draft = {
       client_id: crypto.randomUUID(),
       saved_at: new Date().toISOString(),
@@ -148,10 +151,10 @@ export default function AddExpense() {
 
       {step === "photo" && (
         <>
-          <h1>{t("takeBillPhoto")}</h1>
+          <h1>{t("haveBill")}</h1>
           <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => onPhoto(e.target.files?.[0])} />
-          <button className="bigbtn" disabled={reading} onClick={() => fileRef.current?.click()}>{reading ? "Reading the bill…" : `📷 ${t("takePhoto")}`}</button>
-          <button className="btn" onClick={() => setStep("project")}>{t("noBillPhoto")}</button>
+          <button className="bigbtn" disabled={reading} onClick={() => fileRef.current?.click()}>{reading ? "Reading the bill…" : `📷 ${t("withBill")}`}</button>
+          <button className="btn" onClick={() => (setNoBill(true), setPhoto(null), setPhotoUrl(null), setQr(null), setStep("project"))}>🧾 {t("withoutBill")}</button>
           <p className="muted small">If the bill has a Saudi e-invoice QR code, the amount, VAT and shop name are filled in for you.</p>
         </>
       )}
@@ -202,7 +205,9 @@ export default function AddExpense() {
               {t("amount")} (SAR)
               <input className="amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
             </label>
-            {qr ? (
+            {noBill ? (
+              <div className="small muted">🧾 {t("withoutBill")} · no VAT</div>
+            ) : qr ? (
               <div className="small ok">✓ {t("fromInvoice")}: VAT {qr.vat}{qr.sellerName ? ` · ${qr.sellerName}` : ""}</div>
             ) : (
               <label className="row small">
@@ -210,16 +215,20 @@ export default function AddExpense() {
                 <input type="checkbox" checked={withVat} onChange={(e) => setWithVat(e.target.checked)} style={{ width: 24, height: 24 }} />
               </label>
             )}
-            <VatSplitLine total={amountH} vat={vatH} noInvoice={!qr && !invoiceNo.trim()} />
-            <label className="field">
-              {t("invoiceNumber")} (optional)
-              <input value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} />
-            </label>
+            {!noBill && (
+              <>
+                <VatSplitLine total={amountH} vat={vatH} noInvoice={!qr && !invoiceNo.trim()} />
+                <label className="field">
+                  {t("invoiceNumber")} (optional)
+                  <input value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} />
+                </label>
+              </>
+            )}
             <Tap label={t("project")} value={projectName.trim() || "—"} onClick={() => setStep("project")} />
             <Tap label={t("category")} value={category?.name ?? "—"} onClick={() => setStep("category")} />
             <Tap label={t("paidBy")} value={paidBy === "card" ? `💳 ${t("card")}` : paidBy === "cash" ? `💵 ${t("cash")}` : "—"} onClick={() => setStep("paid")} />
             <label className="field">
-              {(category && !category.receipt_required) || (!category && !photo && (amountH ?? 0) > threshold * 100) ? `${t("remarks")} *` : t("remarksOptional")}
+              {remarksNeeded ? `${t("remarks")} *` : t("remarksOptional")}
               <textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder={t("remarksHint")} rows={2} />
             </label>
             <div className="twin dates">
@@ -235,7 +244,7 @@ export default function AddExpense() {
             {photoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img className="photo" src={photoUrl} alt={t("invoice")} onClick={() => setStep("photo")} />
-            ) : (
+            ) : noBill ? null : (
               <button className="btn" onClick={() => setStep("photo")}>📷 Add bill photo</button>
             )}
           </div>
