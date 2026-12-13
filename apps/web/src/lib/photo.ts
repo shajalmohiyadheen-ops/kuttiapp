@@ -70,3 +70,28 @@ export async function readInvoiceQr(file: Blob): Promise<ZatcaInvoice | null> {
   } catch {}
   return null;
 }
+
+/**
+ * Joins the pages of one bill into a single tall JPEG (top to bottom, in the order taken), so a
+ * multi-page invoice is still one file everywhere: review, download, export and Odoo.
+ */
+export async function stackPages(pages: Blob[], width = 1200, quality = 0.8): Promise<Blob> {
+  if (pages.length <= 1) return pages[0];
+  const bmps = await Promise.all(pages.map(loadBitmap));
+  const heights = bmps.map((b) => Math.round(b.height * (width / b.width)));
+  const gap = 12;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = heights.reduce((a, h) => a + h, 0) + gap * (bmps.length - 1);
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#888";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  let y = 0;
+  bmps.forEach((b, i) => {
+    ctx.drawImage(b, 0, y, width, heights[i]);
+    y += heights[i] + gap;
+  });
+  const out = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", quality));
+  if (!out) throw new Error("Could not join the bill pages");
+  return out;
+}

@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useState } from "react";
 import { fromDb, hasNoInvoice, parseAmount, toDecimalString, vatFromInclusive, invoicePath, monthLabel, monthOf, type Expense, type PaymentMethod } from "@expresscash/shared";
 import { useApp } from "@/lib/app-context";
@@ -223,6 +225,7 @@ export function ExpenseDetail({ expense, onClose, onChanged }: { expense: Expens
         {isAdmin && expense.status === "recorded" && (
           <button className="danger" disabled={action.busy} onClick={reverse} title="For an entry made by mistake or refunded">{t("reverse")}</button>
         )}
+        {canCheck && <Link className="btn" href={`/app/expense?id=${expense.id}&edit=1`}>✏️ Correct</Link>}
         {canCheck && (expense.checked_by ? (
           <button disabled={action.busy} onClick={() => setChecked(false)}>Untick</button>
         ) : (

@@ -623,3 +623,8 @@ th { font-family: var(--font); }
 .phone .item > span + span { white-space: normal; text-align: end; overflow-wrap: anywhere; }
 .phone .item > .sub { flex: 0 0 auto; }
 .phone .twin.dates input, .phone .twin.dates select { width: 100%; }
+/* pages of one bill, before they are joined into one image */
+.phone .pages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.phone .page-thumb { position: relative; display: grid; gap: 4px; justify-items: center; font-size: 13px; color: var(--muted); }
+.phone .page-thumb img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 12px; border: 1px solid var(--border); }
+.phone .page-thumb button { position: absolute; top: 4px; right: 4px; background: var(--panel-solid); border-radius: 999px; width: 28px; height: 28px; padding: 0; }

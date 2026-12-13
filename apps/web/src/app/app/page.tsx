@@ -22,7 +22,7 @@ interface HomeData {
 
 const CACHE = "xc.home.v2";
 
-const CASH_LABEL = { withdrawal: "🏧 Cash withdrawal", deposit: "↩ Cash put back on card", handover: "↩ Cash handed to office" } as const;
+const CASH_LABEL = { withdrawal: "🏧 Refill cash (ATM)", deposit: "↩ Cash put back on card", handover: "↩ Cash handed to office" } as const;
 
 export default function PhoneHome() {
   const { t, profile, name, project } = useApp();
@@ -192,13 +192,13 @@ export default function PhoneHome() {
         {feed.length === 0 && <div className="muted">{t("noData")}</div>}
         {feed.map((f) =>
           f.kind === "cash" ? (
-            <div key={f.id} className="item" style={f.c.status === "reversed" ? { opacity: 0.5, textDecoration: "line-through" } : undefined}>
+            <button key={f.id} className="item" disabled={f.c.status === "reversed"} onClick={() => router.push(`/app/cash?id=${f.c.id}`)} style={f.c.status === "reversed" ? { opacity: 0.5, textDecoration: "line-through" } : undefined}>
               <div>
                 {CASH_LABEL[f.c.kind]}
-                <div className="sub">{f.c.move_date}{f.c.notes ? ` · ${f.c.notes}` : ""}</div>
+                <div className="sub">{f.c.move_date}{f.c.notes ? ` · ${f.c.notes}` : ""}{f.c.status !== "reversed" ? " · ✏️ tap to correct" : ""}</div>
               </div>
               <Money value={f.c.amount} direction={f.c.kind === "handover" ? "out" : undefined} />
-            </div>
+            </button>
           ) : f.kind === "in" ? (
             <div key={f.id} className="item">
               <div>

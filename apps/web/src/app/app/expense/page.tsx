@@ -17,15 +17,17 @@ export default function ExpensePage() {
   );
 }
 
-/** One expense on the phone: the details and bill, and a correction form until accounts tick it as checked. */
+/** One expense on the phone: the details and bill, and a correction form (staff for their own, accounts for any). */
 function ExpenseView() {
   const { t, name, profile, lookups, project } = useApp();
   const router = useRouter();
-  const id = useSearchParams().get("id");
+  const params = useSearchParams();
+  const id = params.get("id");
+  const staffView = profile?.role === "custodian";
   const [e, setE] = useState<Expense | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(params.get("edit") === "1");
 
   useEffect(() => {
     if (!id) return;
@@ -40,13 +42,15 @@ function ExpenseView() {
     })();
   }, [id]);
 
-  const canEdit = !!e && e.submitted_by === profile?.id && e.status === "recorded" && !e.checked_by;
+  // staff correct their own entries (also after accounts checked them); accounts and admins correct any
+  const canEdit = !!e && e.status === "recorded" && (e.submitted_by === profile?.id || profile?.role === "accounts" || profile?.role === "admin");
+  const close = () => (staffView ? router.push("/app") : router.back());
 
   return (
     <div className="phone">
       <header>
         <Wordmark />
-        <button className="linkbtn" aria-label="Close" onClick={() => router.push("/app")}>✕</button>
+        <button className="linkbtn" aria-label="Close" onClick={close}>✕</button>
       </header>
       {error && <div className="banner" style={{ color: "var(--danger)" }}>{error}</div>}
       {!e && !error && <div className="muted">…</div>}
@@ -67,7 +71,7 @@ function ExpenseView() {
               ) : e.checked_by ? (
                 <span className="money-in">✓ Checked by accounts{e.check_note ? `: ${e.check_note}` : ""}</span>
               ) : (
-                <span className="muted">Not checked yet. You can still correct it.</span>
+                <span className="muted">Not checked yet.</span>
               )}
             </div>
             <div className="small muted">{e.external_id}</div>
@@ -75,8 +79,8 @@ function ExpenseView() {
           {photo && <img className="photo" src={photo} alt="Bill" />}
           {e.invoice_path?.endsWith(".pdf") && <div className="muted">PDF bill attached</div>}
           {canEdit && <button className="bigbtn" onClick={() => setEditing(true)}>✏️ Correct this expense</button>}
-          {!canEdit && e.status === "recorded" && e.checked_by && (
-            <div className="muted small">This was checked by accounts, so it can no longer be changed here. Message accounts on WhatsApp if something is wrong.</div>
+          {canEdit && staffView && e.checked_by && (
+            <div className="muted small">Accounts already checked this. If you correct it, it goes back to them to check again.</div>
           )}
         </>
       )}
@@ -84,7 +88,7 @@ function ExpenseView() {
         <EditForm
           e={e}
           categories={lookups.categories.filter((c) => c.active || c.id === e.category_id)}
-          onCancel={() => setEditing(false)}
+          onCancel={() => (params.get("edit") === "1" ? close() : setEditing(false))}
           onSaved={(row) => (setE(row), setEditing(false))}
         />
       )}

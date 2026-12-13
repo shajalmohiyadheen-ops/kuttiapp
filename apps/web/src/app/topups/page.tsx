@@ -224,6 +224,63 @@ function TopupDetail({ topup, onClose, onChanged }: { topup: Topup; onClose: () 
   const [reason, setReason] = useState("");
   const action = useAction();
   const file = useLoad(() => signedUrl("attachments", topup.attachment_path), [topup.attachment_path]);
+  const canCorrect = topup.status === "posted" && (profile?.role === "admin" || profile?.role === "accounts");
+  const [editing, setEditing] = useState(false);
+  const [f, setF] = useState({
+    amount: String(topup.amount), transfer_date: topup.transfer_date, period_month: topup.period_month,
+    method: topup.method as TopupMethod, reference: topup.reference ?? "", notes: topup.notes ?? "",
+  });
+
+  async function saveCorrection() {
+    const h = parseAmount(f.amount);
+    if (h === null || h <= 0) return action.setError(t("invalidAmount"));
+    const ok = await action.run(async () => must(await supabase().from("topups").update({
+      amount: toDecimalString(h),
+      transfer_date: f.transfer_date,
+      period_month: f.period_month,
+      method: f.method,
+      reference: f.reference.trim() || null,
+      notes: f.notes.trim() || null,
+    }).eq("id", topup.id).select().single()));
+    if (ok) onChanged();
+  }
+
+  if (editing) {
+    return (
+      <Modal title={`✏️ Correct ${t("topup")} ${topup.external_id}`} onClose={onClose}>
+        <div className="form">
+          <Field label={t("wallet")}><input value={name("wallets", topup.wallet_id)} disabled /></Field>
+          <Field label={`${t("amount")} (SAR)`}>
+            <input inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} />
+          </Field>
+          <Field label={t("date")}>
+            <input type="date" value={f.transfer_date} max={today()} onChange={(e) => setF({ ...f, transfer_date: e.target.value, period_month: monthOf(e.target.value || today()) })} />
+          </Field>
+          <Field label={t("month")}>
+            <MonthSelect value={f.period_month} onChange={(v) => setF({ ...f, period_month: v })} />
+          </Field>
+          <Field label={t("method")}>
+            <select value={f.method} onChange={(e) => setF({ ...f, method: e.target.value as TopupMethod })}>
+              {METHODS.map((m) => <option key={m} value={m}>{t(m === "cash" ? "cash" : m)}</option>)}
+            </select>
+          </Field>
+          <Field label={t("reference")}>
+            <input value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} />
+          </Field>
+          <Field label={t("notes")} full>
+            <textarea value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
+          </Field>
+        </div>
+        <div className="small muted">Wrong wallet? Reverse this transfer and enter it again on the right wallet.</div>
+        <ErrorText error={action.error} />
+        <div className="actions">
+          <button onClick={() => setEditing(false)}>{t("cancel")}</button>
+          <button className="primary" disabled={action.busy} onClick={saveCorrection}>{t("save")}</button>
+        </div>
+      </Modal>
+    );
+  }
+
   return (
     <Modal title={`${t("topup")} ${topup.external_id}`} onClose={onClose}>
       <dl className="kv">
@@ -271,6 +328,7 @@ function TopupDetail({ topup, onClose, onChanged }: { topup: Topup; onClose: () 
             {t("reverse")}
           </button>
         )}
+        {canCorrect && <button onClick={() => setEditing(true)}>✏️ Correct</button>}
         <button onClick={onClose}>{t("cancel")}</button>
       </div>
     </Modal>
