@@ -12,7 +12,7 @@ import { supabase } from "@/lib/supabase";
  */
 
 type Row = { path: string; data: unknown };
-type Snap = { exists: boolean; id: string; data: () => any; metadata: { fromCache: boolean } };
+type Snap = { exists: boolean; id: string; data: () => unknown; metadata: { fromCache: boolean } };
 
 function makeBridge(me: { id: string; name: string; isAdmin: boolean }) {
   const db = supabase();
