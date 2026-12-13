@@ -42,6 +42,7 @@ export async function buildWorkbook(sheets: Sheet[]): Promise<ArrayBuffer> {
 interface Named {
   id: string;
   name?: string;
+  code?: string | null;
   full_name?: string;
   email?: string | null;
 }
@@ -120,6 +121,7 @@ export function standardSheets(input: {
         { header: "Wallet", key: "wallet" },
         { header: "Paid by", key: "paid_by", width: 8 },
         { header: "Project", key: "project", width: 24 },
+        { header: "Work order", key: "work_order", width: 14 },
         { header: "Category", key: "category" },
         { header: "Vendor", key: "vendor" },
         { header: "Vendor VAT no.", key: "vendor_vat_number" },
@@ -146,6 +148,7 @@ export function standardSheets(input: {
         person: people.get(e.submitted_by as string),
         wallet: wallets.get(e.wallet_id as string),
         project: (e.project_name as string) || projects.get(e.project_id as string) || "",
+        work_order: input.projects.find((p) => p.id === e.project_id)?.code ?? "",
         category: categories.get(e.category_id as string),
         checker: e.checked_by ? people.get(e.checked_by as string) : "",
         status: e.status === "reversed" ? `reversed: ${e.reversal_reason ?? ""}` : "saved",

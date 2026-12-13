@@ -24,7 +24,7 @@ type Tab = "todo" | "done";
  * and one tap to mark it checked. Replaces reading bills off WhatsApp and typing them in on a computer.
  */
 function Review() {
-  const { t, name } = useApp();
+  const { t, name, project } = useApp();
   const [tab, setTab] = useState<Tab>("todo");
   const [open, setOpen] = useState<Expense | null>(null);
   const [gone, setGone] = useState<Set<string>>(new Set());
@@ -103,7 +103,7 @@ function Review() {
                 <div className="review-amount">
                   <strong><Money value={e.amount} direction="out" /></strong> <PaidBy value={e.paid_by} />
                 </div>
-                <div><span className="muted small">{t("project")}:</span> {e.project_name || name("projects", e.project_id) || "—"}</div>
+                <div><span className="muted small">{t("project")}:</span> {project(e) || "—"}</div>
                 <div><span className="muted small">{t("category")}:</span> {e.category_id ? name("categories", e.category_id) : "—"}</div>
                 {e.vendor && <div><span className="muted small">{t("vendor")}:</span> {e.vendor}</div>}
                 <VatSplitLine total={fromDb(e.amount)} vat={fromDb(e.vat_amount)} noInvoice={hasNoInvoice(e)} />

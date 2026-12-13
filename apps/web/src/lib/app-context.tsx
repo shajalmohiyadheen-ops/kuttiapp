@@ -23,6 +23,8 @@ interface AppState {
   lookups: Lookups;
   reloadLookups: () => Promise<void>;
   name: (map: "profiles" | "projects" | "categories" | "wallets", id: string | null | undefined) => string;
+  /** Project as staff typed or picked it, with the work order when picked from the list; "" when none. */
+  project: (e: { project_name?: string | null; project_id?: string | null }) => string;
   setting: (key: string, fallback: number) => number;
   /** true after opening the link in a "reset your password" email, until a new password is saved */
   recovering: boolean;
@@ -126,6 +128,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       lookups,
       reloadLookups,
       name: (map, id) => (id ? maps[map].get(id) ?? "—" : "—"),
+      project: (e) => {
+        const listed = e.project_id ? lookups.projects.find((p) => p.id === e.project_id) : undefined;
+        const label = e.project_name || listed?.name || "";
+        return listed?.code ? `${label} · ${/^wo/i.test(listed.code) ? "" : "WO "}${listed.code}` : label;
+      },
       setting: (key, fallback) => {
         const v = Number(lookups.settings[key]);
         return Number.isFinite(v) ? v : fallback;
