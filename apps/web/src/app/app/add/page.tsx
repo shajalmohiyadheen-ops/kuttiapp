@@ -16,13 +16,13 @@ import {
   type ZatcaInvoice,
 } from "@expresscash/shared";
 import { useApp } from "@/lib/app-context";
-import { compressPhoto, readInvoiceQr } from "@/lib/photo";
+import { compressPhoto, readInvoiceQr, stackPages } from "@/lib/photo";
 import { recentChoices, rememberChoices, saveAndSend, type Draft } from "@/lib/drafts";
 import { useVoice, voiceAvailable } from "@/lib/voice";
 import { MonthSelect, today } from "@/components/ui";
 import { VatSplitLine } from "@/components/vat-split";
 
-type Step = "photo" | "project" | "amount" | "category" | "paid" | "confirm" | "done";
+type Step = "photo" | "pages" | "project" | "amount" | "category" | "paid" | "confirm" | "done";
 
 export default function AddExpense() {
   const { t, lookups, profile } = useApp();
@@ -34,6 +34,8 @@ export default function AddExpense() {
 
   const [step, setStep] = useState<Step>("photo");
   const [photo, setPhoto] = useState<Blob | null>(null);
+  // a bill can have several pages: each one is a photo; they are joined into one image when saving
+  const [pages, setPages] = useState<Array<{ blob: Blob; url: string }>>([]);
   // "Without bill": no photo, no VAT, never asked for a bill again
   const [noBill, setNoBill] = useState(false);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
@@ -55,6 +57,7 @@ export default function AddExpense() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<"sent" | "queued" | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const pageRef = useRef<HTMLInputElement>(null);
 
   const category = categories.find((c) => c.id === categoryId);
   const amountH = parseAmount(amount);
@@ -63,16 +66,20 @@ export default function AddExpense() {
 
   useEffect(() => () => void (photoUrl && URL.revokeObjectURL(photoUrl)), [photoUrl]);
 
-  async function onPhoto(file: File | undefined) {
+  async function onPhoto(file: File | undefined, addPage = false) {
     if (!file) return;
     setReading(true);
     setError(null);
     try {
-      const inv = await readInvoiceQr(file);
+      // the QR code can be on any page: look on each new page until one is found
+      const inv = addPage && qr ? null : await readInvoiceQr(file);
       const small = await compressPhoto(file);
-      setPhoto(small);
-      setPhotoUrl(URL.createObjectURL(small));
-      setQr(inv);
+      const next = [...(addPage ? pages : []), { blob: small, url: URL.createObjectURL(small) }];
+      setPages(next);
+      const joined = await stackPages(next.map((p) => p.blob));
+      setPhoto(joined);
+      setPhotoUrl(URL.createObjectURL(joined));
+      if (!addPage || inv) setQr(inv);
       setNoBill(false);
       if (inv) {
         setAmount(inv.total);
@@ -82,13 +89,28 @@ export default function AddExpense() {
           setMonth(monthOf(inv.date));
         }
       }
-      setStep("project");
+      setStep("pages");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       setReading(false);
     }
   }
 
-  const back: Partial<Record<Step, Step>> = { project: "photo", amount: "project", category: qr ? "project" : "amount", paid: "category", confirm: "paid" };
+  function removePage(i: number) {
+    const next = pages.filter((_, j) => j !== i);
+    setPages(next);
+    if (!next.length) {
+      setPhoto(null);
+      setPhotoUrl(null);
+      setQr(null);
+      setStep("photo");
+      return;
+    }
+    stackPages(next.map((p) => p.blob)).then((joined) => (setPhoto(joined), setPhotoUrl(URL.createObjectURL(joined))));
+  }
+
+  const back: Partial<Record<Step, Step>> = { pages: "photo", project: pages.length ? "pages" : "photo", amount: "project", category: qr ? "project" : "amount", paid: "category", confirm: "paid" };
 
   async function submit() {
     if (!profile || !wallet) return;
@@ -141,7 +163,7 @@ export default function AddExpense() {
       {step !== "done" && (
         <div className="row">
           <button className="linkbtn" onClick={() => (back[step] ? setStep(back[step]!) : router.push("/app"))}>← {back[step] ? t("back") : t("cancel")}</button>
-          <span className="step">{["photo", "project", "amount", "category", "paid", "confirm"].indexOf(step) + 1} / 6</span>
+          <span className="step">{["photo", "project", "amount", "category", "paid", "confirm"].indexOf(step === "pages" ? "photo" : step) + 1} / 6</span>
         </div>
       )}
 
@@ -152,6 +174,28 @@ export default function AddExpense() {
           <button className="bigbtn" disabled={reading} onClick={() => fileRef.current?.click()}>{reading ? "Reading the bill…" : `📷 ${t("withBill")}`}</button>
           <button className="btn" onClick={() => (setNoBill(true), setPhoto(null), setPhotoUrl(null), setQr(null), setStep("project"))}>🧾 {t("withoutBill")}</button>
           <p className="muted small">If the bill has a Saudi e-invoice QR code, the amount, VAT and shop name are filled in for you.</p>
+          {error && <div className="banner" style={{ color: "var(--danger)" }}>{error}</div>}
+        </>
+      )}
+
+      {step === "pages" && (
+        <>
+          <h1>{pages.length === 1 ? "Bill photo taken" : `Bill: ${pages.length} pages`}</h1>
+          <input ref={pageRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => (onPhoto(e.target.files?.[0], true), (e.target.value = ""))} />
+          <div className="pages">
+            {pages.map((p, i) => (
+              <div key={p.url} className="page-thumb">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={p.url} alt={`Page ${i + 1}`} />
+                <span>Page {i + 1}</span>
+                <button className="linkbtn" aria-label={`Remove page ${i + 1}`} onClick={() => removePage(i)}>✕</button>
+              </div>
+            ))}
+          </div>
+          {qr && <div className="small ok">✓ {t("fromInvoice")}: {formatSar(qr.total)}{qr.sellerName ? ` · ${qr.sellerName}` : ""}</div>}
+          <button className="btn" disabled={reading} onClick={() => pageRef.current?.click()}>{reading ? "Adding page…" : "➕ Add another page"}</button>
+          <button className="bigbtn" disabled={reading} onClick={() => setStep("project")}>{t("next")} →</button>
+          {error && <div className="banner" style={{ color: "var(--danger)" }}>{error}</div>}
         </>
       )}
 
@@ -239,7 +283,7 @@ export default function AddExpense() {
             </div>
             {photoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img className="photo" src={photoUrl} alt={t("invoice")} onClick={() => setStep("photo")} />
+              <img className="photo" src={photoUrl} alt={t("invoice")} onClick={() => setStep("pages")} />
             ) : noBill ? null : (
               <button className="btn" onClick={() => setStep("photo")}>📷 Add bill photo</button>
             )}
