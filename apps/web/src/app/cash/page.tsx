@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useState } from "react";
 import { type CashHeld, type CashMove } from "@expresscash/shared";
 import { useApp } from "@/lib/app-context";
@@ -129,6 +131,7 @@ function Actions({ row, admin, onDone }: { row: CashMove; admin: boolean; onDone
       <button disabled={action.busy} onClick={() => run(() => supabase().rpc("set_cash_checked", { p_id: row.id, p_checked: !row.checked_by, p_note: null }))}>
         {row.checked_by ? "Uncheck" : "Mark checked"}
       </button>
+      <Link className="btn" href={`/app/cash?id=${row.id}`}>✏️ Correct</Link>
       {admin && <button onClick={() => setReversing(true)}>Reverse</button>}
       {action.error && <span className="error small">{action.error}</span>}
     </span>
