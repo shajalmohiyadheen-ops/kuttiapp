@@ -45,6 +45,14 @@ export default function InstallPage() {
         <button className={`choice${phone === "android" ? " on" : ""}`} onClick={() => setPhone("android")}>Android</button>
       </div>
 
+      {!installed && phone === "android" && (
+        <div className="card" style={{ display: "grid", gap: 8 }}>
+          <strong lang="ml">🎥 വീഡിയോ കാണുക (മലയാളം)</strong>
+          {/* Short Malayalam walkthrough of the Android steps below. Not cached offline: it is only needed once. */}
+          <video src="/videos/install-android-ml.mp4" poster="/videos/install-android-ml.jpg" controls playsInline preload="none" style={{ width: "100%", borderRadius: 12 }} />
+        </div>
+      )}
+
       {installed ? (
         <div className="card">✓ Express Cash is installed. Open it from your home screen.</div>
       ) : phone === "iphone" ? (
