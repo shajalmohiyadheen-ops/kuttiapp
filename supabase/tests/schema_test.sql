@@ -136,7 +136,7 @@ select pg_temp.eq((select period_month from expenses where id = '50000000-0000-0
 -- staff fix their own unchecked entry
 update expenses set amount = 90 where id = '50000000-0000-0000-0000-000000000002';
 select pg_temp.eq((select amount from expenses where id = '50000000-0000-0000-0000-000000000002'), 90.00::numeric(14,2), 'staff corrects own entry before it is checked');
-select pg_temp.expect_error($$update expenses set status = 'reversed' where id = '50000000-0000-0000-0000-000000000002'$$, 'row-level security|reversal_complete');
+select pg_temp.expect_error($$update expenses set status = 'reversed' where id = '50000000-0000-0000-0000-000000000002'$$, 'row-level security|reversal_complete|only finance can reverse');
 select pg_temp.expect_error($$select set_checked('50000000-0000-0000-0000-000000000002', true)$$, 'only accounts and finance');
 select pg_temp.expect_error($$select reverse_expense('50000000-0000-0000-0000-000000000002', 'x')$$, 'only finance admins');
 select pg_temp.expect_error($$select set_invoice_number('50000000-0000-0000-0000-000000000002', 'INV-1')$$, 'only accounts and finance');
@@ -157,14 +157,22 @@ select pg_temp.eq((select count(*) from expenses), 4::bigint, 'accounts sees eve
 select pg_temp.eq((select count(*) > 0 from audit_log), true, 'accounts reads the audit log');
 select pg_temp.eq((select checked_by from set_checked('50000000-0000-0000-0000-000000000001', true, 'matches bank')), (select acc from ids), 'accounts ticks an entry as checked');
 select pg_temp.eq((select invoice_number from set_invoice_number('50000000-0000-0000-0000-000000000002', ' INV-2041 ')), 'INV-2041', 'accounts types the invoice number from the bill');
-update expenses set amount = 1 where id = '50000000-0000-0000-0000-000000000002';  -- no update policy: matches nothing
-select pg_temp.eq((select amount from expenses where id = '50000000-0000-0000-0000-000000000002'), 90.00::numeric(14,2), 'accounts cannot edit entries');
+update expenses set amount = 95 where id = '50000000-0000-0000-0000-000000000002';
+select pg_temp.eq((select amount from expenses where id = '50000000-0000-0000-0000-000000000002'), 95.00::numeric(14,2), 'accounts correct any expense');
+update expenses set amount = 90 where id = '50000000-0000-0000-0000-000000000002';
+select pg_temp.expect_error($$update expenses set status = 'reversed', reversed_by = auth.uid(), reversed_at = now(), reversal_reason = 'x' where id = '50000000-0000-0000-0000-000000000002'$$, 'only finance can reverse');
 select pg_temp.expect_error($$select close_month((date_trunc('month', current_date) - interval '1 month')::date, 'x')$$, 'only finance admins');
 
--- staff cannot change an entry once checked
+-- staff can still correct an entry after it was checked; it goes back to accounts unchecked
 select pg_temp.as_user((select c1 from ids));
-update expenses set amount = 1 where id = '50000000-0000-0000-0000-000000000001';
-select pg_temp.eq((select amount from expenses where id = '50000000-0000-0000-0000-000000000001'), 1150.00::numeric(14,2), 'checked entry is locked for staff');
+update expenses set amount = 1100 where id = '50000000-0000-0000-0000-000000000001';
+select pg_temp.eq((select amount from expenses where id = '50000000-0000-0000-0000-000000000001'), 1100.00::numeric(14,2), 'staff correct a checked entry');
+select pg_temp.eq((select checked_by is null and check_note like 'Corrected by staff%' from expenses where id = '50000000-0000-0000-0000-000000000001'), true, 'staff correction takes the check mark off');
+select pg_temp.expect_error($$update expenses set checked_by = auth.uid(), checked_at = now() where id = '50000000-0000-0000-0000-000000000001'$$, 'only accounts can tick');
+update expenses set amount = 1150 where id = '50000000-0000-0000-0000-000000000001';
+select pg_temp.as_user((select acc from ids));
+select set_checked('50000000-0000-0000-0000-000000000001', true, 'matches bank');
+select pg_temp.as_user((select c1 from ids));
 select pg_temp.eq((select unchecked_count from wallet_balances), 3, 'unchecked count');
 
 -- ---------------------------------------------------------------- finance corrections
@@ -174,7 +182,15 @@ select pg_temp.expect_error($$delete from expenses where id = '50000000-0000-000
 select pg_temp.expect_error($$delete from topups where id = '40000000-0000-0000-0000-000000000001'$$, 'cannot be deleted');
 select pg_temp.expect_error($$delete from audit_log$$, 'cannot be deleted');
 set role authenticated;
-select pg_temp.expect_error($$update topups set amount = 1 where id = '40000000-0000-0000-0000-000000000001'$$, 'cannot be edited');
+select pg_temp.expect_error($$update topups set wallet_id = '10000000-0000-0000-0000-000000000002' where id = '40000000-0000-0000-0000-000000000001'$$, 'fixed');
+select pg_temp.as_user((select acc from ids));
+update topups set amount = 4999, reference = 'corrected' where id = '40000000-0000-0000-0000-000000000001';
+select pg_temp.eq((select amount from topups where id = '40000000-0000-0000-0000-000000000001'), 4999.00::numeric(14,2), 'accounts correct a transfer in');
+update topups set amount = 5000 where id = '40000000-0000-0000-0000-000000000001';
+select pg_temp.as_user((select c1 from ids));
+update topups set amount = 1 where id = '40000000-0000-0000-0000-000000000001';
+select pg_temp.eq((select amount from topups where id = '40000000-0000-0000-0000-000000000001'), 5000.00::numeric(14,2), 'staff cannot change transfers in');
+select pg_temp.as_user((select admin from ids));
 select reverse_expense('50000000-0000-0000-0000-000000000002', 'Entered twice');
 select pg_temp.eq((select available_balance from wallet_balances where wallet_id = '10000000-0000-0000-0000-000000000001'),
   3250.00::numeric(14,2), 'reversal gives the money back: 5000 - 1150 - 400 - 200');
@@ -230,8 +246,19 @@ select pg_temp.expect_error($$insert into cash_moves (wallet_id, kind, amount) v
 select pg_temp.expect_error($$insert into cash_moves (wallet_id, kind, amount, move_date) values ('10000000-0000-0000-0000-000000000002', 'withdrawal', 10, current_date + 2)$$, 'future');
 select pg_temp.expect_error($$select import_bank_lines('10000000-0000-0000-0000-000000000002', 'x', '[{"date":"2026-01-01","amount":-1,"description":"x"}]')$$, 'only accounts');
 select pg_temp.eq((select count(*) from bank_lines), 0::bigint, 'staff cannot see statements');
+-- staff correct their own ATM refill (wrong amount or date)
+update cash_moves set amount = 850, move_date = current_date - 5 where id = '60000000-0000-0000-0000-000000000001';
+select pg_temp.eq((select cash_in_hand from wallet_balances), 1250.00::numeric(14,2), 'corrected refill changes cash in hand');
+select pg_temp.expect_error($$update cash_moves set move_date = current_date + 3 where id = '60000000-0000-0000-0000-000000000001'$$, 'future');
+update cash_moves set amount = 800, move_date = current_date - 6 where id = '60000000-0000-0000-0000-000000000001';
+select pg_temp.as_user((select c1 from ids));
+update cash_moves set amount = 1 where id = '60000000-0000-0000-0000-000000000001';
+select pg_temp.as_user((select acc from ids));
+select pg_temp.eq((select amount from cash_moves where id = '60000000-0000-0000-0000-000000000001'), 800.00::numeric(14,2), 'staff cannot change another wallet''s cash');
+update cash_moves set notes = 'checked with bank' where id = '60000000-0000-0000-0000-000000000001';
+select pg_temp.eq((select notes from cash_moves where id = '60000000-0000-0000-0000-000000000001'), 'checked with bank', 'accounts correct a cash entry');
 select pg_temp.as_user((select admin from ids));
-select pg_temp.expect_error($$update cash_moves set amount = 1 where id = '60000000-0000-0000-0000-000000000001'$$, 'cannot be edited');
+select pg_temp.expect_error($$update cash_moves set wallet_id = '10000000-0000-0000-0000-000000000001' where id = '60000000-0000-0000-0000-000000000001'$$, 'fixed');
 
 -- ---------------------------------------------------------------- bank statement
 select pg_temp.as_user((select acc from ids));
@@ -336,7 +363,7 @@ select pg_temp.as_user((select acc from ids));
 insert into topups (id, wallet_id, amount, reference) values ('40000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-000000000002', 50, 'accounts transfer');
 select pg_temp.eq((select created_by from topups where id = '40000000-0000-0000-0000-0000000000a1'), (select acc from ids), 'accounts can add a transfer');
 update topups set amount = 1 where id = '40000000-0000-0000-0000-0000000000a1';
-select pg_temp.eq((select amount from topups where id = '40000000-0000-0000-0000-0000000000a1'), 50.00::numeric(14,2), 'accounts cannot edit a transfer');
+select pg_temp.eq((select amount from topups where id = '40000000-0000-0000-0000-0000000000a1'), 1.00::numeric(14,2), 'accounts can correct a transfer');
 select reverse_topup('40000000-0000-0000-0000-0000000000a1', 'Wrong wallet');
 select pg_temp.eq((select status::text from topups where id = '40000000-0000-0000-0000-0000000000a1'), 'reversed', 'accounts can reverse a transfer');
 insert into storage.objects (bucket_id, name) values ('attachments', '00000000-0000-0000-0000-0000000000d1/2026/slip.jpg');

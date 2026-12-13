@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { formatSar, parseAmount, toDecimalString, type CashMoveKind, type WalletBalance } from "@expresscash/shared";
+import { formatSar, monthOf, parseAmount, toDecimalString, type CashMove, type CashMoveKind, type WalletBalance } from "@expresscash/shared";
 import { useApp } from "@/lib/app-context";
 import { supabase, must } from "@/lib/supabase";
 import { Wordmark, today } from "@/components/ui";
@@ -22,7 +22,10 @@ export default function CashPage() {
 function CashMoveForm() {
   const { t, profile } = useApp();
   const router = useRouter();
-  const isReturn = useSearchParams().get("kind") === "return";
+  const params = useSearchParams();
+  const editId = params.get("id");   // correcting an entry already saved
+  const [original, setOriginal] = useState<CashMove | null>(null);
+  const isReturn = params.get("kind") === "return";
   const [wallet, setWallet] = useState<WalletBalance | null>(null);
   const [kind, setKind] = useState<CashMoveKind>(isReturn ? "deposit" : "withdrawal");
   const [amount, setAmount] = useState("");
@@ -36,15 +39,31 @@ function CashMoveForm() {
     if (!profile) return;
     (async () => {
       try {
-        const r = await supabase().from("wallet_balances").select("*").eq("custodian_id", profile.id).eq("active", true).maybeSingle();
+        const sb = supabase();
+        if (editId) {
+          const row = must(await sb.from("cash_moves").select("*").eq("id", editId).maybeSingle()) as CashMove | null;
+          if (!row) throw new Error("Entry not found");
+          setOriginal(row);
+          setKind(row.kind);
+          setAmount(String(row.amount));
+          setDate(row.move_date);
+          setNotes(row.notes ?? "");
+          setWallet(must(await sb.from("wallet_balances").select("*").eq("wallet_id", row.wallet_id).maybeSingle()) as WalletBalance | null);
+          return;
+        }
+        const r = await sb.from("wallet_balances").select("*").eq("custodian_id", profile.id).eq("active", true).maybeSingle();
         setWallet(must(r) as WalletBalance | null);
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
       }
     })();
-  }, [profile]);
+  }, [profile, editId]);
+  const close = () => (profile?.role === "custodian" || !editId ? router.push("/app") : router.back());
 
-  const inHand = Number(wallet?.cash_in_hand ?? 0);
+  // when correcting, the saved entry is already in the balance: take it out to compare
+  const sign = (k: CashMoveKind) => (k === "withdrawal" ? 1 : -1);
+  const nowInHand = Number(wallet?.cash_in_hand ?? 0);
+  const inHand = nowInHand - (original ? sign(original.kind) * Number(original.amount) : 0);
   const halalas = parseAmount(amount);
   const late = date < today();
   const tooMuch = kind !== "withdrawal" && halalas !== null && halalas > Math.round(inHand * 100);
@@ -57,6 +76,17 @@ function CashMoveForm() {
     if (!navigator.onLine) return setError("You are offline. Cash entries need a connection; try again when you are back online.");
     setBusy(true);
     try {
+      if (original) {
+        must(await supabase().from("cash_moves").update({
+          kind,
+          amount: toDecimalString(halalas),
+          move_date: date,
+          ...(monthOf(date) !== monthOf(original.move_date) ? { period_month: monthOf(date) } : {}),
+          notes: notes.trim() || null,
+        }).eq("id", original.id).select().single());
+        setDone(true);
+        return;
+      }
       must(await supabase().from("cash_moves").insert({
         client_id: crypto.randomUUID(),
         wallet_id: wallet.wallet_id,
@@ -79,10 +109,10 @@ function CashMoveForm() {
         <header><Wordmark /></header>
         <div className="card" style={{ textAlign: "center", display: "grid", gap: 8 }}>
           <div style={{ fontSize: 48 }}>✓</div>
-          <strong>{kind === "withdrawal" ? "Refill saved: added to your cash" : "Return saved"}</strong>
+          <strong>{original ? "Correction saved" : kind === "withdrawal" ? "Refill saved: added to your cash" : "Return saved"}</strong>
           <div className="muted">{formatSar(halalas ?? 0, { halalas: true })}</div>
         </div>
-        <button className="bigbtn" onClick={() => router.push("/app")}>Done</button>
+        <button className="bigbtn" onClick={close}>Done</button>
       </div>
     );
   }
@@ -91,14 +121,24 @@ function CashMoveForm() {
     <div className="phone">
       <header>
         <Wordmark />
-        <button className="linkbtn" onClick={() => router.push("/app")}>✕</button>
+        <button className="linkbtn" onClick={close}>✕</button>
       </header>
-      <h1>{isReturn ? `↩ ${t("returnCash")}` : `🏧 ${t("cashWithdrawal")}`}</h1>
+      <h1>{editId ? "✏️ Correct cash entry" : isReturn ? `↩ ${t("returnCash")}` : `🏧 ${t("cashWithdrawal")}`}</h1>
+      {original?.checked_by && profile?.role === "custodian" && (
+        <div className="muted small">Accounts already checked this. If you correct it, it goes back to them to check again.</div>
+      )}
       <div className="muted">
-        {t("cashInHand")}: <b>{wallet ? formatSar(inHand) : "…"}</b>
+        {t("cashInHand")}: <b>{wallet ? formatSar(nowInHand) : "…"}</b>
       </div>
 
-      {isReturn && (
+      {editId && (
+        <div className="choices">
+          <button className={`choice${kind === "withdrawal" ? " on" : ""}`} onClick={() => setKind("withdrawal")}>🏧 {t("cashWithdrawal")}</button>
+          <button className={`choice${kind === "deposit" ? " on" : ""}`} onClick={() => setKind("deposit")}>💳 Put back on the card</button>
+          <button className={`choice${kind === "handover" ? " on" : ""}`} onClick={() => setKind("handover")}>🏢 Handed to the office</button>
+        </div>
+      )}
+      {isReturn && !editId && (
         <div className="choices">
           <button className={`choice${kind === "deposit" ? " on" : ""}`} onClick={() => setKind("deposit")}>
             💳 Put back on the card
@@ -124,7 +164,7 @@ function CashMoveForm() {
         {t("date")}
         <input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} />
       </label>
-      {kind === "withdrawal" && (
+      {kind === "withdrawal" && !editId && (
         late ? (
           <div className="banner warn">⚠ Withdrawals should be entered the same day. This one will be marked as entered late.</div>
         ) : (
@@ -138,7 +178,7 @@ function CashMoveForm() {
       </label>
 
       {error && <div className="banner" style={{ color: "var(--danger)" }}>{error}</div>}
-      <button className="bigbtn" disabled={busy || !wallet} onClick={save}>{busy ? "Saving…" : t("save")}</button>
+      <button className="bigbtn" disabled={busy || !wallet || (!!editId && !original)} onClick={save}>{busy ? "Saving…" : t("save")}</button>
     </div>
   );
 }
