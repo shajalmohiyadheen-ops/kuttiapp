@@ -1,7 +1,7 @@
 // Interface text (English). Kept in one place so wording stays consistent.
 
 const en = {
-  appName: 'Express Cash',
+  appName: 'Black Panther',
   signIn: 'Sign in',
   signOut: 'Sign out',
   email: 'Email',
@@ -10,6 +10,7 @@ const en = {
   wallets: 'Wallets',
   wallet: 'Wallet',
   projects: 'Projects',
+  projectTracker: 'Project tracker',
   project: 'Project',
   categories: 'Categories',
   category: 'Category',

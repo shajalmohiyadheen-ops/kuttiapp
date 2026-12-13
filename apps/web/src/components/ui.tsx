@@ -172,9 +172,10 @@ export function Wordmark() {
   return (
     <div className="wordmark">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/xc-sm.png" alt="" />
-      <span>
-        Express <b>Cash</b>
+      <img src="/bp-wordmark.jpg" alt="Black Panther" />
+      <span className="by-stack">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        by <img src="/stack.png" alt="STACK" />
       </span>
     </div>
   );

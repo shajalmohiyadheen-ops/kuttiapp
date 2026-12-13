@@ -159,7 +159,7 @@ function Celebration({ profile, onClose }: { profile: Profile; onClose: () => vo
         <h2>Happy Birthday, {first}!</h2>
         <p className="bday-ml" lang="ml">ജന്മദിനാശംസകൾ</p>
         <p>Wishing you a wonderful year ahead. Thank you for everything you do.</p>
-        <p className="muted small">With love, the Express Cash team</p>
+        <p className="muted small">With love, the Black Panther team</p>
         <button className="primary big" onClick={onClose}>Thank you 🎉</button>
       </div>
     </div>

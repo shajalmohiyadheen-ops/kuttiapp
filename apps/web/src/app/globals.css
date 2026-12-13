@@ -628,3 +628,11 @@ th { font-family: var(--font); }
 .phone .page-thumb { position: relative; display: grid; gap: 4px; justify-items: center; font-size: 13px; color: var(--muted); }
 .phone .page-thumb img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 12px; border: 1px solid var(--border); }
 .phone .page-thumb button { position: absolute; top: 4px; right: 4px; background: var(--panel-solid); border-radius: 999px; width: 28px; height: 28px; padding: 0; }
+
+/* Black Panther by STACK branding (replaces the XC mark) */
+.wordmark { flex-direction: column; align-items: flex-start; gap: 4px; }
+.wordmark img:first-child { width: 168px !important; height: auto !important; border-radius: 6px !important; box-shadow: none !important; }
+.wordmark .by-stack { display: inline-flex; align-items: center; gap: 6px; font: 500 11px/1 Poppins, sans-serif !important; font-style: normal !important; color: var(--muted) !important; letter-spacing: .04em; }
+.wordmark .by-stack img { width: auto !important; height: 14px !important; border-radius: 0 !important; box-shadow: none !important; }
+.xc-hero { width: min(320px, 86%) !important; height: auto !important; border-radius: 10px !important; box-shadow: none !important; margin: 8px auto 24px !important; }
+.login.panel::after { content: "Powered by"; display: block; margin-top: 22px; padding-bottom: 22px; text-align: center; font: 500 11px/1 Poppins, sans-serif; letter-spacing: .06em; color: var(--muted); background: url(/stack.png) center bottom / auto 16px no-repeat; }

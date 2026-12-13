@@ -29,7 +29,7 @@ function Invite() {
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const link = person ? `${origin}/app/install?email=${encodeURIComponent(person.email ?? "")}` : `${origin}/app/install`;
   const message =
-    `Hi ${person?.full_name || ""}, this is Express Cash for recording petty cash and card spending.\n\n` +
+    `Hi ${person?.full_name || ""}, this is Black Panther (by STACK) for recording petty cash and card spending.\n\n` +
     `1. Open this link on your phone: ${link}\n` +
     `2. Follow the steps to put it on your home screen.\n` +
     `3. Sign in with ${person?.email ?? "your email"} and the password I give you.`;
@@ -62,7 +62,7 @@ function Invite() {
       <div className="invite">
         <div className="panel qr-card">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {qr ? <img src={qr} alt="QR code to install Express Cash" /> : <div className="muted">…</div>}
+          {qr ? <img src={qr} alt="QR code to install Black Panther" /> : <div className="muted">…</div>}
           <div className="small muted">Scan with the phone camera</div>
         </div>
         <div className="panel" style={{ display: "grid", gap: 12, alignContent: "start" }}>

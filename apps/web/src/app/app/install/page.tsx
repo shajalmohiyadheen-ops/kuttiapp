@@ -37,7 +37,7 @@ export default function InstallPage() {
   return (
     <div className="phone">
       <header><Wordmark /></header>
-      <h1>📲 Put Express Cash on your phone</h1>
+      <h1>📲 Put Black Panther on your phone</h1>
       <p className="muted" style={{ margin: 0 }}>It works like an app: an icon on your home screen, full screen, and it keeps your entries when there is no signal.</p>
 
       <div className="twin">
@@ -46,18 +46,18 @@ export default function InstallPage() {
       </div>
 
       {installed ? (
-        <div className="card">✓ Express Cash is installed. Open it from your home screen.</div>
+        <div className="card">✓ Black Panther is installed. Open it from your home screen.</div>
       ) : phone === "iphone" ? (
         <ol className="steps">
           <li>Open this page in <b>Safari</b> (not Chrome or WhatsApp). If you came from WhatsApp, tap <b>⋯</b> and choose <b>Open in Safari</b>.</li>
           <li>Tap the <b>Share</b> button <span className="key">⬆︎</span> at the bottom of the screen.</li>
           <li>Scroll down and tap <b>Add to Home Screen</b> <span className="key">⊞</span>.</li>
           <li>Tap <b>Add</b> at the top right.</li>
-          <li>Open <b>Express Cash</b> from your home screen and sign in.</li>
+          <li>Open <b>Black Panther</b> from your home screen and sign in.</li>
         </ol>
       ) : prompt ? (
         <button className="bigbtn" onClick={async () => { await prompt.prompt(); if ((await prompt.userChoice).outcome === "accepted") setInstalled(true); setPrompt(null); }}>
-          📲 Install Express Cash
+          📲 Install Black Panther
         </button>
       ) : (
         <ol className="steps">
@@ -65,7 +65,7 @@ export default function InstallPage() {
           <li>Tap the <b>⋮</b> menu at the top right.</li>
           <li>Tap <b>Add to Home screen</b> or <b>Install app</b>.</li>
           <li>Tap <b>Install</b> (or <b>Add</b>).</li>
-          <li>Open <b>Express Cash</b> from your home screen and sign in.</li>
+          <li>Open <b>Black Panther</b> from your home screen and sign in.</li>
         </ol>
       )}
 

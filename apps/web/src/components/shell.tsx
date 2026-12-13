@@ -11,6 +11,7 @@ import { Bell, flagItems, useFlags } from "./bell";
 import { BirthdayLayer, openBirthday } from "./birthday";
 
 const NAV: Array<{ href: string; key: MessageKey; roles: UserRole[] }> = [
+  { href: "/tracker", key: "projectTracker", roles: ["admin", "accounts"] },
   { href: "/", key: "dashboard", roles: ["admin", "accounts"] },
   { href: "/review", key: "checkBills", roles: ["admin", "accounts"] },
   { href: "/expenses", key: "expenses", roles: ["admin", "accounts"] },
@@ -158,7 +159,7 @@ function Login() {
       }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="xc-hero" src="/xc.png" alt="Express Cash" />
+      <img className="xc-hero" src="/bp-wordmark.jpg" alt="Black Panther" />
       <div style={{ display: "grid", gap: 14 }}>
         <Field label={t("email")}>
           <input type="email" inputMode="email" autoCapitalize="none" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
@@ -201,7 +202,7 @@ function ForgotPassword({ email: initial, onBack }: { email: string; onBack: (em
       }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="xc-hero" src="/xc.png" alt="Express Cash" />
+      <img className="xc-hero" src="/bp-wordmark.jpg" alt="Black Panther" />
       <div style={{ display: "grid", gap: 14 }}>
         <h2 style={{ margin: 0 }}>Reset your password</h2>
         {sent ? (
@@ -259,7 +260,7 @@ function SetNewPassword() {
       }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="xc-hero" src="/xc.png" alt="Express Cash" />
+      <img className="xc-hero" src="/bp-wordmark.jpg" alt="Black Panther" />
       <div style={{ display: "grid", gap: 14 }}>
         <h2 style={{ margin: 0 }}>Choose a new password</h2>
         <Field label="New password">

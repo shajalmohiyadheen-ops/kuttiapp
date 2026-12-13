@@ -15,7 +15,7 @@ const dry = process.argv.includes("--dry-run");
 const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const to = (process.env.REPORT_TO ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-const from = process.env.REPORT_FROM ?? "Express Cash <onboarding@resend.dev>";
+const from = process.env.REPORT_FROM ?? "Black Panther <onboarding@resend.dev>";
 const appUrl = process.env.APP_URL ?? "";
 if (!url || !key) fail("Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY");
 if (!dry && (!process.env.RESEND_API_KEY || !to.length)) fail("Set RESEND_API_KEY and REPORT_TO (comma separated)");
@@ -69,7 +69,7 @@ function vatSplit(e) {
 
 // ---- Excel
 const wb = new ExcelJS.Workbook();
-wb.creator = "Express Cash";
+wb.creator = "Black Panther by STACK";
 const sheet = (name, columns, rows) => {
   const ws = wb.addWorksheet(name);
   ws.columns = columns.map((c) => ({ header: c[0], key: c[1], width: c[2] ?? 16, style: c[3] ? { numFmt: "#,##0.00" } : {} }));
@@ -93,7 +93,7 @@ const xlsx = Buffer.from(await wb.xlsx.writeBuffer());
 const td = 'style="padding:6px 10px;border-bottom:1px solid #e3e6ea"';
 const tdn = 'style="padding:6px 10px;border-bottom:1px solid #e3e6ea;text-align:right;white-space:nowrap"';
 const html = `<div style="font-family:Roboto,Arial,sans-serif;color:#1c1e21;max-width:680px">
-<h2 style="margin:0 0 4px">Express Cash weekly report</h2>
+<h2 style="margin:0 0 4px">Black Panther petty cash weekly report</h2>
 <div style="color:#65676b">${since} to ${today}</div>
 <p>Transferred <b style="color:#13824a">${sar(transferred)}</b> · Spent <b style="color:#d42a4c">${sar(spent)}</b> (VAT ${sar(vat)}) · ${live.length} expenses, ${cash.length} cash entries.</p>
 <h3 style="margin:18px 0 6px">${flags.length ? `⚠ ${flags.length} need${flags.length === 1 ? "s" : ""} attention` : "✓ Nothing needs attention"}</h3>
@@ -118,7 +118,7 @@ const res = await fetch("https://api.resend.com/emails", {
   body: JSON.stringify({
     from,
     to,
-    subject: `Express Cash weekly: ${flags.length ? `${flags.length} to check` : "all clear"} (${since} to ${today})`,
+    subject: `Black Panther petty cash weekly: ${flags.length ? `${flags.length} to check` : "all clear"} (${since} to ${today})`,
     html,
     attachments: [{ filename: `express-cash-week-${today}.xlsx`, content: xlsx.toString("base64") }],
   }),

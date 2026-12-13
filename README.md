@@ -1,4 +1,10 @@
-# Express Cash
+# Black Panther by STACK
+
+One app for AIED: the **project tracker** (stages, pending tasks, finance, hand-over emails) and **petty cash** (formerly Express Cash).
+
+**Project tracker:** admin and accounts open it from the menu (`/tracker`). Its data is in the `tracker_docs` table behind sign-in, never in this repository. To switch it on: run `supabase/migrations/20261213000002_project_tracker.sql` in the Supabase SQL Editor, then sign in as the admin, open **Project tracker** and load the `seed.json` file once.
+
+## Petty cash
 
 Petty cash and company card tracker. The Super Admin transfers money to staff cards (Alinma, SNB). Card holders record every payment, cash withdrawal and returned cash on their phone, with a photo of the bill, against a project. Accounts check the entries and match them to the weekly bank statement. Each month is downloaded for Odoo and then closed.
 
