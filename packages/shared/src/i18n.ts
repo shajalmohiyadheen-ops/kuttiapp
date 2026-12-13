@@ -131,7 +131,7 @@ const en = {
   downloadInvoice: 'Download invoice',
   offline: 'Offline',
   installApp: 'Install on your phone',
-  whichCategory: 'What was it for?',
+  whichCategory: 'Project Name',
   recorded: 'Saved',
   checked: 'Checked',
   unchecked: 'Not checked',
